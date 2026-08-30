@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Fly-in project for 42Heilbronn"
 requires-python = ">=3.10"
 dependencies = [
+    "pydantic"
 ]
 
 [dependency-groups]
