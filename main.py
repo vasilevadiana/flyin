@@ -1,4 +1,10 @@
 from config_parser import Config
 
 if __name__ == "__main__":
-    config = Config("/home/dvasilev/Documents/core/Milestone3/Flyin/intra-uuid-cdd56739-2f79-47a2-89bd-c6c3f12401bc-7646821-dvasilev/maps/easy/01_linear_path.txt")
+    conf = Config("/Users/dianavasileva/Documents/42/Core/Milestone3/Flyin/flyin/maps/easy/01_linear_path.txt")
+    print(conf.map)
+    print(f"""Map: nb_drones={conf.map.nb_drones},
+                  start_hub={conf.map.start_hub.name},
+                  end_hub={conf.map.end_hub.name},
+                  zones={[z.name for z in conf.map.zones]},
+                  connections={[f'{c.zone1.name}-{c.zone2.name}' for c in conf.map.connections]}""")

@@ -1,5 +1,6 @@
 from enum import Enum
 from pydantic import BaseModel, model_validator, Field
+import re
 
 
 class ZoneType(str, Enum):
@@ -45,15 +46,15 @@ class Map(BaseModel):
 class Config:
     """Class representing a map."""
     def __init__(self, path):
-        # try:
-        #     self.map = self.parse_config(path)
-        # except Exception as e:
-        #     print(f"Error parsing the map file: {e}")
-        #     self.map = None
-        self.map = self.parse_config(path)
+        try:
+            self.map = self.parse_config(path)
+        except Exception as e:
+            print(f"Error parsing the map file: {e}")
+            self.map = None
+        # self.map = self.parse_config(path)
 
     def parse_zone_metadata(self, line):
-        data = line[0].strip().strip('[').strip(']').split(" ")
+        data = line.split(" ")
         color = None
         type_ = ZoneType.normal
         capacity = 1
@@ -79,10 +80,7 @@ class Config:
         return max_capacity
 
     def parse_zone(self, line) -> Zone:
-        print(line.split(":")[1].split('[')[0].strip().split(" "))
-        
-        parts = line.split(":")[1].split('[')[0].strip().split(" ")
-        print(parts, len(parts))
+        parts = line.split(": ")[1].split('[')[0].strip().split(" ")
         if len(parts) != 3:
             raise ValueError(f"Error parsing zone line {repr(line)}. Zone definition format should be: 'start_hub|end_hub|hub: <name> <x> <y> [metadata]'. Hub name should not contain spaces or dashes.")
         name = parts[0].strip()
@@ -91,8 +89,10 @@ class Config:
         color = None
         type_ = ZoneType.normal
         capacity = 1
-        if "[" in line:
-            color, type_, capacity = self.parse_zone_metadata(line.find())
+        match = re.search(r"\[(.*?)\]", line)
+        if match:
+            metadata = match.group(1)
+            color, type_, capacity = self.parse_zone_metadata(metadata)
         return Zone(name=name, x=x, y=y, color=color, type=type_, max_drones=capacity)
 
     def parse_connection(self, line, zones) -> Connection:
@@ -143,7 +143,7 @@ class Config:
 
             if parsing_state == "nb_drones":
                 if line.startswith("nb_drones:"):
-                    nb_drones = int(line.split(":")[1].strip())
+                    nb_drones = int(line.split(": ")[1].strip())
                     parsing_state = "hubs"
                 else:
                     raise ValueError(f"Unknown line type: {repr(line)}")
@@ -198,11 +198,6 @@ class Config:
             raise ValueError("end_hub parameter is missing")
         if not connections:
             raise ValueError("No connections defined")
-        # all hubs connected
+        # TODO all hubs connected
         
-        # print(f"""Map: nb_drones={nb_drones}, 
-        #       start_hub={start_hub.name}, 
-        #       end_hub={end_hub.name},
-        #       zones={[z.name for z in zones]}, 
-        #       connections={[f'{c.zone1.name}-{c.zone2.name}' for c in connections]}""")
         return Map(nb_drones=nb_drones, start_hub=start_hub, end_hub=end_hub, zones=zones, connections=connections)
