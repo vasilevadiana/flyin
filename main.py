@@ -1,4 +1,5 @@
 from config_parser import Config
+from engine import Graph
 
 if __name__ == "__main__":
     conf = Config("/Users/dianavasileva/Documents/42/Core/Milestone3/Flyin/flyin/maps/easy/01_linear_path.txt")
@@ -8,3 +9,6 @@ if __name__ == "__main__":
                   end_hub={conf.map.end_hub.name},
                   zones={[z.name for z in conf.map.zones]},
                   connections={[f'{c.zone1.name}-{c.zone2.name}' for c in conf.map.connections]}""")
+
+    graph = Graph(conf.map)
+    print("")
