@@ -11,4 +11,4 @@ if __name__ == "__main__":
                   connections={[f'{c.zone1.name}-{c.zone2.name}' for c in conf.map.connections]}""")
 
     graph = Graph(conf.map)
-    print("")
+    print(graph.get_edges("waypoint1"))
