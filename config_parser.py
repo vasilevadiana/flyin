@@ -154,9 +154,16 @@ class Config:
                         raise ValueError(f"No 'start_hub' declared or declared after connection")
                     elif not fl_end_zone_parsed:
                         raise ValueError(f"No 'end_hub' declared or declared after connection")
+                    connection = self.parse_connection(line, all_zones)
+                    if connection.zone1.name == connection.zone2.name:
+                        raise ValueError(f"Connection cannot connect the same zone '{connection.zone1.name}'")
+                    elif any(existing.zone1.name == connection.zone1.name and existing.zone2.name == connection.zone2.name or
+                            existing.zone1.name == connection.zone2.name and existing.zone2.name == connection.zone1.name
+                            for existing in connections):
+                        raise ValueError(f"Connection between '{connection.zone1.name}' and '{connection.zone2.name}' already exists")
                     else:
-                        parsing_state = "connections"
-                    continue
+                        connections.append(connection)
+                    parsing_state = "connections"
                 elif line.startswith("start_hub:"):
                     start_hub = self.parse_zone(line)
                     all_zones.append(start_hub)

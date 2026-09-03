@@ -1,5 +1,6 @@
 from config_parser import Map, Zone, Connection
 from dataclasses import dataclass
+from typing import Optional
 
 
 @dataclass(frozen=True)
@@ -35,9 +36,15 @@ class Graph:
         """Return all edges from given zone"""
         return self._adjacency[zone_name]
 
-    def get_zone(self, zone_name: str) -> Zone:
+    def get_zone(self, zone_name: str) -> Optional[Zone]:
         """Return a zone by name."""
-        return self._adjacency
+        for edges in self._adjacency.values():
+            for edge in edges:
+                if edge.source.name == zone_name:
+                    return edge.source
+                if edge.destination.name == zone_name:
+                    return edge.destination
+        return None
 
 
 @dataclass
