@@ -3,6 +3,28 @@ from dataclasses import dataclass
 from typing import Optional
 
 
+@dataclass
+class Path:
+    """Path through the graph"""
+    zones: list[Zone]
+    cost: int
+
+
+@dataclass
+class Drone:
+    """Represents a drone in the simulation."""
+    id: int
+    current_zone: Zone
+    path: Optional[Path] = None
+    path_index: int = 0
+
+    def move_to_next_zone(self) -> None:
+        """Move the drone to the next zone in its path."""
+        if self.path and self.path_index < len(self.path.zones) - 1:
+            self.path_index += 1
+            self.current_zone = self.path.zones[self.path_index]
+
+
 @dataclass(frozen=True)
 class Edge:
     """Connection between two zones."""
@@ -46,12 +68,6 @@ class Graph:
                     return edge.destination
         return None
 
-
-@dataclass
-class Path:
-    """Path through the graph"""
-    zones: list[Zone]
-    cost: int
 
 
 
