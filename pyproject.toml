@@ -1,14 +1,12 @@
 [project]
-name = "my-flyin"
+name = "pygame-idea"
 version = "0.1.0"
-description = "Fly-in project for 42Heilbronn"
+description = "Add your description here"
+readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "pydantic",
-]
-
-[dependency-groups]
-dev = [
     "flake8>=7.3.0",
     "mypy>=2.3.1",
+    "pydantic>=2.13.5",
+    "pygame-ce>=2.5.8",
 ]

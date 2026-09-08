@@ -57,16 +57,16 @@ class Config:
         data = line.split(" ")
         color = None
         type_ = ZoneType.normal
-        capacity = 1
+        max_drones = 1
         for item in data:
             if item.startswith("color="):
                 color = item.split("=")[1]
             elif item.startswith("type="):
                 type_ = item.split("=")[1]
-            elif item.startswith("capacity="):
-                capacity = int(item.split("=")[1])
+            elif item.startswith("max_drones="):
+                max_drones = int(item.split("=")[1])
         # TODO: validate that extra doesnt exist and that color is a valid color, type is a valid type, capacity is a positive integer
-        return color, type_, capacity
+        return color, type_, max_drones
 
     def parse_connection_metadata(self, line):
         if isinstance(line, list):
@@ -92,8 +92,8 @@ class Config:
         match = re.search(r"\[(.*?)\]", line)
         if match:
             metadata = match.group(1)
-            color, type_, capacity = self.parse_zone_metadata(metadata)
-        return Zone(name=name, x=x, y=y, color=color, type=type_, max_drones=capacity)
+            color, type_, max_drones = self.parse_zone_metadata(metadata)
+        return Zone(name=name, x=x, y=y, color=color, type=type_, max_drones=max_drones)
 
     def parse_connection(self, line, zones) -> Connection:
         try:

@@ -1,5 +1,5 @@
-from config_parser import Config, Map
-from engine import Graph, Path, MapState, Drone
+from config_parser import Config, Map, ZoneType
+from engine import Graph, Path, Drone
 from pathfinder import Pathfinder
 
 
@@ -9,7 +9,7 @@ class Simulation:
         self.map = map
         self.drones = []
         self.graph = Graph(map)
-        self.pathfinder = Pathfinder(self.graph, self.drones)
+        self.pathfinder = Pathfinder(self.graph)
         self.num_turns = 0
 
     def create_drones(self) -> None:
@@ -19,13 +19,49 @@ class Simulation:
             if path is None:
                 raise ValueError(f"No path from statr hub to end hub")
 
-            drone = Drone(id=drone_id, current_zone=map.start_hub, path=path)
+            drone = Drone(id=drone_id, current_zone=self.map.start_hub, path=path)
             self.drones.append(drone)
 
-    def run():
-        """Run the simulation until all drones reach the end hub."""
-        
+    def all_drones_found_path(self) -> bool:
+        """Check if all drones have reached the end hub."""
+        return all(drone.current_zone == self.map.end_hub for drone in self.drones)
 
+    def print_drones(self) -> None:
+        """Print the current state of all drones."""
+        for drone in self.drones:
+            print(f"Drone {drone.id}: Current Zone: {drone.current_zone.name}, Path Index: {drone.path_index}")
+
+    def move_drone(self, drone: Drone) -> None:
+        """Move the specified drone to the next zone in its path."""
+        # if drone.id == 3:
+        #     print(f"__________________ Drone {drone.id}: Current Zone: {drone.current_zone.name}, Path Index: {drone.path_index}, Path: {[zone.name for zone in drone.path.zones]} __________________")
+        #     print(drone.path.zones[drone.path_index + 1].max_drones)
+        #     drone_next_zone = drone.path.zones[drone.path_index + 1]
+        #     print(f"Drone {drone.id} is moving to Zone: {drone_next_zone.name}")
+        #     print(f"Number of drones in next zone: {len([d for d in self.drones if d.current_zone == drone_next_zone])}")
+        #     print(f"Max drones allowed in next zone: {drone_next_zone.max_drones}")
+
+        if drone.current_zone != self.map.end_hub:
+            if drone.path and drone.path_index < len(drone.path.zones) - 1\
+                and drone.path.zones[drone.path_index + 1].type != ZoneType.blocked\
+                and drone.path.zones[drone.path_index + 1].type != ZoneType.restricted\
+                and drone.path.zones[drone.path_index + 1].max_drones \
+                    >= len([d for d in self.drones if d.current_zone == drone.path.zones[drone.path_index + 1]]):
+                next_zone = drone.path.zones[drone.path_index + 1]
+                drone.current_zone = next_zone
+                drone.path_index += 1
+
+    def run(self) -> int:
+        """Run the simulation until all drones reach the end hub."""
+        while not self.all_drones_found_path():
+            print(f"------------------- Turn {self.num_turns + 1} -------------------")
+            self.print_drones()
+            for drone in self.drones:
+                self.move_drone(drone)
+            self.num_turns += 1
+        print(f"------------------- Turn {self.num_turns + 1} -------------------")
+        self.print_drones()
+        return self.num_turns
 
 
 if __name__ == "__main__":
@@ -37,11 +73,6 @@ if __name__ == "__main__":
                   zones={[z.name for z in conf.map.zones]},
                   connections={[f'{c.zone1.name}-{c.zone2.name}' for c in conf.map.connections]}""")
 
-    nb_drones = conf.map.nb_drones
-    drones = [Drone(id=i, current_zone=conf.map.start_hub) for i in range(nb_drones)]
-    map_state = MapState(drones=drones)
-
-    graph = Graph(conf.map)
-    pathfinder = Pathfinder(graph)
-    path = pathfinder.find_shortest_path(conf.map.start_hub, conf.map.end_hub)
-    print("Path: ", [zone.name for zone in path.zones], "\nCost: ", path.cost)
+    simulation = Simulation(conf.map)
+    simulation.create_drones()
+    simulation.run()
