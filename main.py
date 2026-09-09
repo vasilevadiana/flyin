@@ -1,6 +1,7 @@
 from config_parser import Config, Map, ZoneType
 from engine import Graph, Path, Drone
 from pathfinder import Pathfinder
+from visualizer import Visualizer
 
 
 class Simulation:
@@ -64,8 +65,23 @@ class Simulation:
         return self.num_turns
 
 
+def get_maps_from_folder(folder_path: str) -> list[str]:
+    """Get all map file names from the specified folder."""
+    import os
+    maps = []
+    for foldername in os.listdir(folder_path):
+        if os.path.isdir(os.path.join(folder_path, foldername)):
+            for filename in os.listdir(os.path.join(folder_path, foldername)):
+                if filename.endswith(".txt"):
+                    maps.append(filename)
+    return maps
+
+
 if __name__ == "__main__":
-    conf = Config("/Users/dianavasileva/Documents/42/Core/Milestone3/Flyin/flyin/maps/easy/02_simple_fork.txt")
+    # get all maps names from folder maps in root
+    maps = get_maps_from_folder("maps")
+    print(f"Available maps: {maps}")
+    conf = Config(f"/Users/dianavasileva/Documents/42/Core/Milestone3/Flyin/flyin/maps/easy/{maps[0]}")
     print(conf.map)
     print(f"""Map: nb_drones={conf.map.nb_drones},
                   start_hub={conf.map.start_hub.name},
@@ -76,3 +92,6 @@ if __name__ == "__main__":
     simulation = Simulation(conf.map)
     simulation.create_drones()
     simulation.run()
+
+    viz = Visualizer(maps, conf.map, simulation.drones)
+    viz.start()
