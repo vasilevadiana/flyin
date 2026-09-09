@@ -10,36 +10,48 @@ from pygame_widgets.dropdown import Dropdown
 
 class Visualizer():
     """Visualization of drones movement"""
-    def __init__(self, maps_names, conf_map, drones):
-        self.maps = maps
-        self.conf_map = conf_map
+    def __init__(self, maps_names, map, drones):
+        self.maps_names = maps_names
+        self.normalized_coordinates = {}
+        self.map = self._get_normalize_zone_coordinates(map)
         self.drones = drones
 
-    def _get_zones_position_ranges(self, conf_map):
-        """Get the maximum x and y coordinates of the map."""
-        max_x = max(zone.x for zone in conf_map.zones)
-        max_y = max(zone.y for zone in conf_map.zones)
-        max_x = max(max_x, conf_map.start_hub.x, conf_map.end_hub.x)
-        max_y = max(max_y, conf_map.start_hub.y, conf_map.end_hub.y)
-        min_x = min(zone.x for zone in conf_map.zones)
-        min_y = min(zone.y for zone in conf_map.zones)
-        min_x = min(min_x, conf_map.start_hub.x, conf_map.end_hub.x)
-        min_y = min(min_y, conf_map.start_hub.y, conf_map.end_hub.y)
-        if max_x == 0:
-            max_x = 1
-        if max_y == 0:
-            max_y = 1
-        return max_x, max_y, min_x, min_y
+    def _get_normalize_zone_coordinates(self, map):
+        """Store normalized coordinates (in range (0,1)) without changing the simulation map."""
+        max_x = max(zone.x for zone in map.zones)
+        max_y = max(zone.y for zone in map.zones)
+        max_x = max(max_x, map.start_hub.x, map.end_hub.x)
+        max_y = max(max_y, map.start_hub.y, map.end_hub.y)
+
+        min_x = min(zone.x for zone in map.zones)
+        min_y = min(zone.y for zone in map.zones)
+        min_x = min(min_x, map.start_hub.x, map.end_hub.x)
+        min_y = min(min_y, map.start_hub.y, map.end_hub.y)
+
+        range_x = max_x - min_x
+        range_y = max_y - min_y
+
+        def normalize(value, minimum, value_range):
+            if value_range == 0:
+                return 0.5
+            return (value - minimum) / value_range
+
+        all_zones = [*map.zones, map.start_hub, map.end_hub]
+        self.normalized_coordinates = {zone.name: (normalize(zone.x, min_x, range_x), normalize(zone.y, min_y, range_y)) for zone in all_zones}
+        return map
+
 
     def draw_zones(self, surface, coordinates_to_surface):
         """Drawing Map`s zones in given surface"""
-        start_point_coord = coordinates_to_surface(self.conf_map.start_hub.x, self.conf_map.start_hub.y)
-        end_point_coord = coordinates_to_surface(self.conf_map.end_hub.x, self.conf_map.end_hub.y)
+        start_x, start_y = self.normalized_coordinates[self.map.start_hub.name]
+        end_x, end_y = self.normalized_coordinates[self.map.end_hub.name]
+        start_point_coord = coordinates_to_surface(start_x, start_y)
+        end_point_coord = coordinates_to_surface(end_x, end_y)
         pg.draw.circle(surface, center=start_point_coord, color=(0,0,0), radius=10)
         pg.draw.circle(surface, center=end_point_coord, color=(0,0,0), radius=10)
-        for zone in self.conf_map.zones:
-            print(f"Zone {zone.name}: x={zone.x}, y={zone.y} -> surface: {coordinates_to_surface(zone.x, zone.y)}")
-            zone_coord = coordinates_to_surface(zone.x, zone.y)
+        for zone in self.map.zones:
+            zone_x, zone_y = self.normalized_coordinates[zone.name]
+            zone_coord = coordinates_to_surface(zone_x, zone_y)
             pg.draw.circle(surface, center=zone_coord, color=(0,0,0), radius=10)
 
     def start(self):
@@ -53,8 +65,9 @@ class Visualizer():
         width = 1200
         height = 800
         screen = pg.display.set_mode((width, height))
-        screen.fill((226,245,255))
-        pg.display.set_caption("dvasileva`s flyin")
+        screen_color = (218,234,255)
+        screen.fill(screen_color)
+        pg.display.set_caption("dvasileva`s Fly-in")
 
         # drone = pg.image.load("ball.png")
         # rect = drone.get_rect()
@@ -66,10 +79,10 @@ class Visualizer():
                             200, 30,
                             name='Select Map',
                             font=font,
-                            choices=self.maps,
+                            choices=self.maps_names,
                             colour=lightblue,
                             hoverColour=blue,
-                            values=self.maps,
+                            values=self.maps_names,
                             direction='down',
                         )
     
@@ -92,9 +105,7 @@ class Visualizer():
 
         surface_size = (1000, 600)
         surface = pg.Surface(surface_size, pg.SRCALPHA)
-        max_x, max_y, min_x, min_y = self._get_zones_position_ranges(self.conf_map)
-        # if min_pos
-        coordinates_to_surface = lambda x, y: (int(x * surface_size[0]), int(y * surface_size[1] + surface_size[1]/2))
+        coordinates_to_surface = lambda x, y: (int(x * (surface_size[0] * 0.8) + 100), int(y * (surface_size[1] * 0.8) + 100))
 
         while running:
             events = pg.event.get()
@@ -103,15 +114,15 @@ class Visualizer():
                     pg.quit()
                     running = False
             self.draw_zones(surface, coordinates_to_surface)
-            pg.draw.circle(surface, center=(0,0), color=(100,100,100), radius=10)
-            pg.draw.circle(surface, center=surface_size, color=(100,100,100), radius=100)
+            # pg.draw.circle(surface, center=(0,0), color=(100,100,100), radius=10)
+            # pg.draw.circle(surface, center=surface_size, color=(100,100,100), radius=100)
 
             # rect = rect.move(speed)
             # if rect.left < 0 or rect.right > width:
             #     speed[0] = -speed[0]
             # if rect.top < 0 or rect.bottom > height:
             #     speed[1] = -speed[1]
-            screen.fill((226, 245, 255))
+            screen.fill(screen_color)
             # screen.blit(drone, rect)
             pw.update(events)
             screen.blit(surface, (100, 100))

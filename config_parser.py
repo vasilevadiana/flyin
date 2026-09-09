@@ -7,7 +7,7 @@ class ZoneType(str, Enum):
     normal = "normal"
     blocked = "blocked"
     restricted = "restricted"
-    priority = "priority"    
+    priority = "priority"
 
 
 class Zone(BaseModel):

@@ -81,7 +81,7 @@ if __name__ == "__main__":
     # get all maps names from folder maps in root
     maps = get_maps_from_folder("maps")
     print(f"Available maps: {maps}")
-    conf = Config(f"/Users/dianavasileva/Documents/42/Core/Milestone3/Flyin/flyin/maps/easy/{maps[1]}")
+    conf = Config(f"maps/easy/{maps[1]}")
     print(conf.map)
     print(f"""Map: nb_drones={conf.map.nb_drones},
                   start_hub={conf.map.start_hub.name},
