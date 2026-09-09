@@ -18,16 +18,12 @@ class Visualizer():
 
     def _get_normalize_zone_coordinates(self, map):
         """Store normalized coordinates (in range (0,1)) without changing the simulation map."""
-        max_x = max(zone.x for zone in map.zones)
-        max_y = max(zone.y for zone in map.zones)
-        max_x = max(max_x, map.start_hub.x, map.end_hub.x)
-        max_y = max(max_y, map.start_hub.y, map.end_hub.y)
+        all_zones = [*map.zones, map.start_hub, map.end_hub]
 
-        min_x = min(zone.x for zone in map.zones)
-        min_y = min(zone.y for zone in map.zones)
-        min_x = min(min_x, map.start_hub.x, map.end_hub.x)
-        min_y = min(min_y, map.start_hub.y, map.end_hub.y)
-
+        max_x = max(zone.x for zone in all_zones)
+        max_y = max(zone.y for zone in all_zones)
+        min_x = min(zone.x for zone in all_zones)
+        min_y = min(zone.y for zone in all_zones)
         range_x = max_x - min_x
         range_y = max_y - min_y
 
@@ -36,23 +32,29 @@ class Visualizer():
                 return 0.5
             return (value - minimum) / value_range
 
-        all_zones = [*map.zones, map.start_hub, map.end_hub]
         self.normalized_coordinates = {zone.name: (normalize(zone.x, min_x, range_x), normalize(zone.y, min_y, range_y)) for zone in all_zones}
         return map
 
 
     def draw_zones(self, surface, coordinates_to_surface):
         """Drawing Map`s zones in given surface"""
-        start_x, start_y = self.normalized_coordinates[self.map.start_hub.name]
-        end_x, end_y = self.normalized_coordinates[self.map.end_hub.name]
-        start_point_coord = coordinates_to_surface(start_x, start_y)
-        end_point_coord = coordinates_to_surface(end_x, end_y)
-        pg.draw.circle(surface, center=start_point_coord, color=(0,0,0), radius=10)
-        pg.draw.circle(surface, center=end_point_coord, color=(0,0,0), radius=10)
-        for zone in self.map.zones:
-            zone_x, zone_y = self.normalized_coordinates[zone.name]
-            zone_coord = coordinates_to_surface(zone_x, zone_y)
-            pg.draw.circle(surface, center=zone_coord, color=(0,0,0), radius=10)
+        for zone in [*self.map.zones, self.map.start_hub, self.map.end_hub]:
+            zone_norm_coord = self.normalized_coordinates[zone.name]
+            zone_surf_coord = coordinates_to_surface(*zone_norm_coord)
+            if zone.color == "rainbow":
+                pg.draw.circle(surface, center=zone_surf_coord, color=pg.Color("pink"), radius=10) # TODO: handle rainbow color
+            else:
+                pg.draw.circle(surface, center=zone_surf_coord, color=pg.Color(zone.color), radius=10)
+
+    def draw_connections(self, surface, coordinates_to_surface, connection_color):
+        """Drawing connections between zones"""
+        for conn in self.map.connections:
+            zone1_norm_coord = self.normalized_coordinates[conn.zone1.name]
+            zone1_surf_coord = coordinates_to_surface(*zone1_norm_coord)
+            zone2_norm_coord = self.normalized_coordinates[conn.zone2.name]
+            zone2_surf_coord = coordinates_to_surface(*zone2_norm_coord)
+            pg.draw.line(surface=surface, color=connection_color, start_pos=zone1_surf_coord, end_pos=zone2_surf_coord)
+
 
     def start(self):
         pg.init()
@@ -113,6 +115,7 @@ class Visualizer():
                 if event.type == pg.QUIT:
                     pg.quit()
                     running = False
+            self.draw_connections(surface, coordinates_to_surface, connection_color)
             self.draw_zones(surface, coordinates_to_surface)
             # pg.draw.circle(surface, center=(0,0), color=(100,100,100), radius=10)
             # pg.draw.circle(surface, center=surface_size, color=(100,100,100), radius=100)

@@ -15,7 +15,7 @@ class Zone(BaseModel):
     name: str
     x: int
     y: int
-    color: str
+    color: str = Field(default="gray")
     type: ZoneType
     max_drones: int = Field(default=1, ge=1)
 
