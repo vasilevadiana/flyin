@@ -5,9 +5,21 @@ import pygame_widgets as pw
 from pygame_widgets.button import Button
 from pygame_widgets.dropdown import Dropdown
 from config_parser import Config, Map
-from engine import Graph, Path, Drone
+from engine import Graph, Path
 from simulation import Simulation
 import time
+
+
+class Drone:
+    def __init__(self, image, height, speed):
+        self.speed = speed
+        self.image = image
+        self.pos = image.get_rect().move(0, height)
+
+    def move(self):
+        self.pos = self.pos.move(self.speed, 0)
+        if self.pos.right > 200:
+            self.pos.left = 0
 
 
 class Visualizer():
@@ -17,7 +29,9 @@ class Visualizer():
         self.normalized_coordinates = None
         self.map: Map = None
         self.simulate_drones = False
-        self.drones = None
+        self.drones_img = []
+        self.turn = 0
+        self.clock = pg.time.Clock()
 
     def _get_normalize_zone_coordinates(self, map):
         """Store normalized coordinates (in range (0,1)) without changing the simulation map."""
@@ -62,25 +76,15 @@ class Visualizer():
             zone2_surf_coord = coordinates_to_surface(*zone2_norm_coord)
             pg.draw.line(surface=surface, color=connection_color, start_pos=zone1_surf_coord, end_pos=zone2_surf_coord)
 
-    def draw_drones(self, surface, turn):
+    def draw_drones(self, surface):
         """Drawing drones movement per turn"""
-        print(self.drones[0])
+        print(f"Turn: {self.turn}")
+        for drone_img in self.drones_img:
+            print(drone_img.pos)
+            drone_img.move()
+            surface.blit(drone_img.image, drone_img.pos)
+        self.clock.tick(6)
 
-
-    def make_drones_fly(self, surface) -> bool:
-        running = True
-        print("QQ")
-        img = pg.image.load("ball.png")
-        drone = pg.transform.scale(img, (10, 10))
-        rect = drone.get_rect()
-        speed = [2, 2]
-        rect = rect.move(speed)
-        if rect.left < 0 or rect.right > 1000:
-            speed[0] = -speed[0]
-        if rect.top < 0 or rect.bottom > 1000:
-            speed[1] = -speed[1]
-        # surface.blit(drone, rect)
-        return running, drone, rect
 
     def start(self):
         pg.init()
@@ -108,6 +112,7 @@ class Visualizer():
             simulation.run()
             self.drones = simulation.drones
             self.simulate_drones = True
+            self.turn = 0
             
         
         dropdown = Dropdown(
@@ -130,6 +135,8 @@ class Visualizer():
             surface.fill(screen_color)
             self.draw_connections(surface, coordinates_to_surface, connection_color)
             self.draw_zones(surface, coordinates_to_surface, font)
+            self.simulate_drones = False
+            # TODO reset drones position and path when changing map
             
         
         button_choose_map = Button(
@@ -156,9 +163,17 @@ class Visualizer():
                         onClick=run_simulation
                     )
 
-        a = 0
-        b = 0
-        turn = 0
+        drone_img = pg.image.load("ball.png").convert_alpha()
+        resized_drone_img = pg.transform.scale(drone_img, (20, 20))
+
+        # background = pg.image.load("background.png")
+        # screen.blit(background, (0, 0))
+
+        for x in range(3):                   
+            drone = Drone(resized_drone_img, 200*x, 2)
+            self.drones_img.append(drone)
+
+        self.turn = 0
         running = True
         while running:
             events = pg.event.get()
@@ -174,11 +189,15 @@ class Visualizer():
                 surface.fill(screen_color)
                 self.draw_connections(surface, coordinates_to_surface, connection_color)
                 self.draw_zones(surface, coordinates_to_surface, font)
-                self.draw_drones(surface, turn)
-                pg.draw.rect(surface, (100, 100, 0), (a, b, 10, 10))
-                a += 1
-                b += 1
-                turn += 1
+
+
+                self.draw_drones(surface)
+                self.turn += 1
+                # print(self.turn)
+
+                
+
+
             pw.update(events)
             screen.blit(surface, (220, 100))
             pg.display.update()
