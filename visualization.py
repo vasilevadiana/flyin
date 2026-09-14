@@ -79,11 +79,22 @@ class Visualizer():
     def draw_drones(self, surface):
         """Drawing drones movement per turn"""
         print(f"Turn: {self.turn}")
-        for drone_img in self.drones_img:
-            print(drone_img.pos)
-            drone_img.move()
-            surface.blit(drone_img.image, drone_img.pos)
+        if not getattr(self, 'simulation', None):
+            return
+        # advance simulation by one turn and get finished state
+        finished = self.simulation.step()
+
+        for drone in self.simulation.drones:
+            zone_name = drone.current_zone.name
+            zone_norm_coord = self.normalized_coordinates[zone_name]
+            zone_surf_coord = self.coordinates_to_surface(*zone_norm_coord)
+            img_rect = self.drone_image.get_rect(center=zone_surf_coord)
+            surface.blit(self.drone_image, img_rect)
+
         self.clock.tick(6)
+        self.turn += 1
+        if finished:
+            self.simulate_drones = False
 
 
     def start(self):
@@ -104,12 +115,15 @@ class Visualizer():
 
         surface = pg.Surface(surface_size, pg.SRCALPHA)
         coordinates_to_surface = lambda x, y: (int(x * (surface_size[0] * 0.8) + 100), int(y * (surface_size[1] * 0.8) + 100))
+        # expose coordinates converter on the instance for other methods
+        self.coordinates_to_surface = coordinates_to_surface
 
 
         def run_simulation():
             simulation = Simulation(self.map)
             simulation.create_drones()
-            simulation.run()
+            # keep simulation instance and step it per frame
+            self.simulation = simulation
             self.drones = simulation.drones
             self.simulate_drones = True
             self.turn = 0
@@ -165,13 +179,7 @@ class Visualizer():
 
         drone_img = pg.image.load("ball.png").convert_alpha()
         resized_drone_img = pg.transform.scale(drone_img, (20, 20))
-
-        # background = pg.image.load("background.png")
-        # screen.blit(background, (0, 0))
-
-        for x in range(3):                   
-            drone = Drone(resized_drone_img, 200*x, 2)
-            self.drones_img.append(drone)
+        self.drone_image = resized_drone_img
 
         self.turn = 0
         running = True
@@ -184,19 +192,12 @@ class Visualizer():
 
             screen.fill(screen_color)
             if self.simulate_drones:
-                # running, drone, rect = self.make_drones_fly(surface)
-                # surface.blit(drone, rect)
                 surface.fill(screen_color)
                 self.draw_connections(surface, coordinates_to_surface, connection_color)
                 self.draw_zones(surface, coordinates_to_surface, font)
 
-
                 self.draw_drones(surface)
                 self.turn += 1
-                # print(self.turn)
-
-                
-
 
             pw.update(events)
             screen.blit(surface, (220, 100))

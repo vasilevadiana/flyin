@@ -61,4 +61,20 @@ class Simulation:
         print(f"------------------- Turn {self.num_turns + 1} -------------------")
         self.print_drones()
         return self.num_turns
+
+    def step(self) -> bool:
+        """Simulation by one turn. Returns True if all drones have reached the end hub after this step.
+        """
+        if self.all_drones_found_path():
+            return True
+        print(f"------------------- Turn {self.num_turns + 1} -------------------")
+        self.print_drones()
+        for drone in self.drones:
+            self.move_drone(drone)
+        self.num_turns += 1
+        finished = self.all_drones_found_path()
+        if finished:
+            print(f"------------------- Turn {self.num_turns + 1} -------------------")
+            self.print_drones()
+        return finished
         
