@@ -27,8 +27,7 @@ class Simulation:
 
     def print_drones(self) -> None:
         """Print the current state of all drones."""
-        for drone in self.drones:
-            print(f"Drone {drone.id}: Current Zone: {drone.current_zone.name}, Path Index: {drone.path_index}")
+        print(' '.join([f"D{drone.id}-{drone.current_zone.name}" for drone in self.drones]))
 
     def move_drone(self, drone: Drone) -> None:
         """Move the specified drone to the next zone in its path."""
@@ -67,14 +66,12 @@ class Simulation:
         """
         if self.all_drones_found_path():
             return True
-        print(f"------------------- Turn {self.num_turns + 1} -------------------")
         self.print_drones()
         for drone in self.drones:
             self.move_drone(drone)
         self.num_turns += 1
         finished = self.all_drones_found_path()
         if finished:
-            print(f"------------------- Turn {self.num_turns + 1} -------------------")
             self.print_drones()
         return finished
         
