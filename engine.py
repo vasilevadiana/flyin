@@ -15,12 +15,9 @@ class Drone:
     """Represents a drone in the simulation."""
     id: int
     current_zone: Zone
+    previous_zone: Optional[Zone] = None
     path: Optional[Path] = None
     path_index: int = 0
-
-    def get_zone(self) -> Zone:
-        """Return the current zone of the drone."""
-        return self.current_zone
 
     # def move_to_next_zone(self) -> None:
     #     """Move the drone to the next zone in its path."""

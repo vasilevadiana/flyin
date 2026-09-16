@@ -27,7 +27,7 @@ class Simulation:
 
     def print_drones(self) -> None:
         """Print the current state of all drones."""
-        print(' '.join([f"D{drone.id}-{drone.current_zone.name}" for drone in self.drones]))
+        print(' '.join([f"D{drone.id}-{drone.current_zone.name}" for drone in self.drones if drone.previous_zone != self.map.end_hub]))
 
     def move_drone(self, drone: Drone) -> None:
         """Move the specified drone to the next zone in its path."""
@@ -46,6 +46,7 @@ class Simulation:
                 and drone.path.zones[drone.path_index + 1].max_drones \
                     >= len([d for d in self.drones if d.current_zone == drone.path.zones[drone.path_index + 1]]):
                 next_zone = drone.path.zones[drone.path_index + 1]
+                drone.previous_zone = drone.current_zone
                 drone.current_zone = next_zone
                 drone.path_index += 1
 
