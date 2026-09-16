@@ -34,7 +34,6 @@ class Pathfinder:
 
     def find_shortest_path(self, start: Zone, end: Zone) -> Optional[Path]:
         """Find the lowest-cost path in graph between two zones."""
-        print("----------------STARTED FINDING PATH-------------------")
 
         visited: list[tuple[int, str]] = [(0, start.name)]
         prev: Dict[str, Optional[str]] = {start.name: None}
@@ -42,7 +41,6 @@ class Pathfinder:
 
         while visited:
             current_distance, current_name = heapq.heappop(visited)
-            print(current_name)
             if current_name == end.name:
                 break
 
@@ -51,10 +49,8 @@ class Pathfinder:
             if current_distance > known_distance:
                 continue
 
-            print("edges:", [edge.destination.name for edge in self._graph.get_edges(current_name)])
             for edge in self._graph.get_edges(current_name):
                 neighbor = edge.destination
-                print(neighbor.name)
 
                 if neighbor.type == ZoneType.blocked:
                     continue
@@ -68,9 +64,7 @@ class Pathfinder:
                     prev[neighbor.name] = current_name
 
                     heapq.heappush(visited, (new_distance, neighbor.name))
-            print("____________________________")
 
-        print("distances:", distances)
         if end.name not in distances:
             return None
 
