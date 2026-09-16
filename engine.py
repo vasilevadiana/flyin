@@ -15,22 +15,9 @@ class Drone:
     """Represents a drone in the simulation."""
     id: int
     current_zone: Zone
+    previous_zone: Optional[Zone] = None
     path: Optional[Path] = None
     path_index: int = 0
-
-    def get_zone(self) -> Zone:
-        """Return the current zone of the drone."""
-        return self.current_zone
-
-    # def move_to_next_zone(self) -> None:
-    #     """Move the drone to the next zone in its path."""
-    #     if self.path\
-    #         and self.path_index < len(self.path.zones) - 1\
-    #         and self.map.get_zone(self.path.zones[self.path_index + 1].name).type != ZoneType.blocked\
-    #         and self.map.get_zone(self.path.zones[self.path_index + 1].name).type != ZoneType.restricted\
-    #         and self.map.get_zone(self.path.zones[self.path_index + 1].name).max_drones > 0:
-    #         self.path_index += 1
-    #         self.current_zone = self.path.zones[self.path_index]
 
 
 @dataclass(frozen=True)
@@ -45,7 +32,6 @@ class Graph:
     """Graph representation of drone map."""
 
     def __init__(self, map_data: Map) -> None:
-        print(map_data.nb_drones)
         self._adjacency: dict[str, list[Edge]] = {}
         self._create(map_data)
 

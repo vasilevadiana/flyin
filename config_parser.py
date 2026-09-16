@@ -49,9 +49,8 @@ class Config:
         try:
             self.map = self.parse_config(path)
         except Exception as e:
-            print(f"Error parsing the map file: {e}")
+            print(f"Error parsing the map file: {e}") # TODO raise exception instead of printing
             self.map = None
-        # self.map = self.parse_config(path)
 
     def parse_zone_metadata(self, line):
         data = line.split(" ")
@@ -124,7 +123,7 @@ class Config:
             with open(path, "r") as f:
                 lines = f.readlines()
         except Exception as e:
-            print(f"Error reading the map file: {e}")
+            print(f"Error reading the map file: {e}") # TODO raise exception instead of printing
             return None
 
         nb_drones = None
@@ -137,7 +136,6 @@ class Config:
         fl_end_zone_parsed = 0
         parsing_state = "nb_drones"  # Initial state
         for line in lines:
-            print("current line:", repr(line))
             if line.strip() == '' or not line or line.startswith("#"):
                 continue
 

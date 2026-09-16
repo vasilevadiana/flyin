@@ -10,18 +10,6 @@ from simulation import Simulation
 import time
 
 
-class Drone:
-    def __init__(self, image, height, speed):
-        self.speed = speed
-        self.image = image
-        self.pos = image.get_rect().move(0, height)
-
-    def move(self):
-        self.pos = self.pos.move(self.speed, 0)
-        if self.pos.right > 200:
-            self.pos.left = 0
-
-
 class Visualizer():
     """Visualization of drones movement"""
     def __init__(self, maps_names: list[str]):
@@ -78,7 +66,6 @@ class Visualizer():
 
     def draw_drones(self, surface):
         """Drawing drones movement per turn"""
-        print(f"Turn: {self.turn}")
         if not getattr(self, 'simulation', None):
             return
         # advance simulation by one turn and get finished state
@@ -91,7 +78,7 @@ class Visualizer():
             img_rect = self.drone_image.get_rect(center=zone_surf_coord)
             surface.blit(self.drone_image, img_rect)
 
-        self.clock.tick(6)
+        self.clock.tick(3)
         self.turn += 1
         if finished:
             self.simulate_drones = False
@@ -143,7 +130,7 @@ class Visualizer():
                         )
 
         def change_map():
-            conf = Config(f"maps/easy/{dropdown.getSelected()}")
+            conf = Config(dropdown.getSelected())
             self.map = conf.map
             self.normalized_coordinates = self._get_normalize_zone_coordinates(conf.map)
             surface.fill(screen_color)
@@ -195,7 +182,6 @@ class Visualizer():
                 surface.fill(screen_color)
                 self.draw_connections(surface, coordinates_to_surface, connection_color)
                 self.draw_zones(surface, coordinates_to_surface, font)
-
                 self.draw_drones(surface)
                 self.turn += 1
 
