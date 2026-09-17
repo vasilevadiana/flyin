@@ -41,27 +41,27 @@ class Visualizer():
         return normalized_coordinates
 
 
-    def draw_zones(self, surface, coordinates_to_surface, font):
+    def draw_zones(self, surface, font):
         """Drawing zones in given surface"""
         for zone in [*self.map.zones, self.map.start_hub, self.map.end_hub]:
             zone_norm_coord = self.normalized_coordinates[zone.name]
-            zone_surf_coord = coordinates_to_surface(*zone_norm_coord)
-            if zone.color == "rainbow":
-                pg.draw.circle(surface, center=zone_surf_coord, color=pg.Color("pink"), radius=10) # TODO: handle rainbow color
-            else:
+            zone_surf_coord = self.coordinates_to_surface(*zone_norm_coord)
+            try:
                 pg.draw.circle(surface, center=zone_surf_coord, color=pg.Color(zone.color), radius=10)
+            except:
+                pg.draw.circle(surface, center=zone_surf_coord, color=pg.Color("pink"), radius=10)
             label = font.render(zone.name, True, 'Grey')
             label_rect = label.get_rect(topleft=zone_surf_coord)
             surface.blit(label, label_rect)
 
 
-    def draw_connections(self, surface, coordinates_to_surface, connection_color):
+    def draw_connections(self, surface, connection_color):
         """Drawing connections between zones"""
         for conn in self.map.connections:
             zone1_norm_coord = self.normalized_coordinates[conn.zone1.name]
-            zone1_surf_coord = coordinates_to_surface(*zone1_norm_coord)
+            zone1_surf_coord = self.coordinates_to_surface(*zone1_norm_coord)
             zone2_norm_coord = self.normalized_coordinates[conn.zone2.name]
-            zone2_surf_coord = coordinates_to_surface(*zone2_norm_coord)
+            zone2_surf_coord = self.coordinates_to_surface(*zone2_norm_coord)
             pg.draw.line(surface=surface, color=connection_color, start_pos=zone1_surf_coord, end_pos=zone2_surf_coord)
 
     def draw_drones(self, surface):
@@ -100,10 +100,8 @@ class Visualizer():
         surface_size = (1000, 600)
         pg.display.set_caption("dvasileva`s Fly-in")
 
-        surface = pg.Surface(surface_size, pg.SRCALPHA)
-        coordinates_to_surface = lambda x, y: (int(x * (surface_size[0] * 0.8) + 100), int(y * (surface_size[1] * 0.8) + 100))
-        # expose coordinates converter on the instance for other methods
-        self.coordinates_to_surface = coordinates_to_surface
+        self.surface = pg.Surface(surface_size, pg.SRCALPHA)
+        self.coordinates_to_surface = lambda x, y: (int(x * (surface_size[0] * 0.8) + 100), int(y * (surface_size[1] * 0.8) + 100))
 
 
         def run_simulation():
@@ -133,12 +131,18 @@ class Visualizer():
             conf = Config(dropdown.getSelected())
             self.map = conf.map
             self.normalized_coordinates = self._get_normalize_zone_coordinates(conf.map)
-            surface.fill(screen_color)
-            self.draw_connections(surface, coordinates_to_surface, connection_color)
-            self.draw_zones(surface, coordinates_to_surface, font)
+            self.surface.fill(screen_color)
+            self.draw_connections(self.surface, connection_color)
+            self.draw_zones(self.surface, font)
             self.simulate_drones = False
             # TODO reset drones position and path when changing map
             
+            self.draw_drones(self.surface)
+            # draw drones on start zone
+            zone_norm_coord = self.normalized_coordinates[self.map.start_hub.name]
+            zone_surf_coord = self.coordinates_to_surface(*zone_norm_coord)
+            img_rect = self.drone_image.get_rect(center=zone_surf_coord)
+            self.surface.blit(self.drone_image, img_rect)
         
         button_choose_map = Button(
                         screen,
@@ -179,14 +183,14 @@ class Visualizer():
 
             screen.fill(screen_color)
             if self.simulate_drones:
-                surface.fill(screen_color)
-                self.draw_connections(surface, coordinates_to_surface, connection_color)
-                self.draw_zones(surface, coordinates_to_surface, font)
-                self.draw_drones(surface)
+                self.surface.fill(screen_color)
+                self.draw_connections(self.surface, connection_color)
+                self.draw_zones(self.surface, font)
+                self.draw_drones(self.surface)
                 self.turn += 1
 
             pw.update(events)
-            screen.blit(surface, (220, 100))
+            screen.blit(self.surface, (220, 100))
             pg.display.update()
 
 
