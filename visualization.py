@@ -122,7 +122,7 @@ class Visualizer():
                             200, 30,
                             name='Select Map',
                             font=font,
-                            choices=self.maps_names,
+                            choices=[name.split('/')[-1] for name in self.maps_names],
                             colour=lightblue,
                             hoverColour=blue,
                             values=self.maps_names,

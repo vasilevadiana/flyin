@@ -15,7 +15,6 @@ class Drone:
     """Represents a drone in the simulation."""
     id: int
     current_zone: Zone
-    previous_zone: Optional[Zone] = None
     path: Optional[Path] = None
     path_index: int = 0
 
@@ -52,7 +51,7 @@ class Graph:
         """Return all edges from given zone"""
         return self._adjacency[zone_name]
 
-    def get_zone(self, zone_name: str) -> Optional[Zone]:
+    def get_zone(self, zone_name: str) -> Zone:
         """Return a zone by name."""
         for edges in self._adjacency.values():
             for edge in edges:
