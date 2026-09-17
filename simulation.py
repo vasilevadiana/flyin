@@ -25,10 +25,6 @@ class Simulation:
         """Check if all drones have reached the end hub."""
         return all(drone.current_zone == self.map.end_hub for drone in self.drones)
 
-    def print_drones(self) -> None:
-        """Print the current state of all drones."""
-        print(' '.join([f"D{drone.id}-{drone.current_zone.name}" for drone in self.drones if drone.previous_zone != self.map.end_hub.name]))
-
     def move_drone(self, drone: Drone) -> None:
         """Move the specified drone to the next zone in its path."""
 
@@ -41,19 +37,18 @@ class Simulation:
                 next_zone = drone.path.zones[drone.path_index + 1]
                 drone.previous_zone = drone.current_zone
                 drone.current_zone = next_zone
+                print(f"D{drone.id}-{drone.current_zone.name}", end=' ')
                 drone.path_index += 1
 
 
     def step(self) -> bool:
         """Simulation by one turn. Returns True if all drones have reached the end hub after this step."""
-        if self.all_drones_found_path():
-            return True
-        self.print_drones()
-        for drone in self.drones:
-            self.move_drone(drone)
-        self.num_turns += 1
         finished = self.all_drones_found_path()
         if finished:
-            self.print_drones()
+            return True
+        for drone in self.drones:
+            self.move_drone(drone)
+        print("\n", end="")
+        self.num_turns += 1
+        finished = self.all_drones_found_path()
         return finished
-        
