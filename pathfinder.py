@@ -10,7 +10,7 @@ class Pathfinder:
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
 
-    def get_movement_cost(self, zone: Zone) -> int:
+    def _get_movement_cost(self, zone: Zone) -> int:
         """Return the cost of entering a zone."""
         if zone.type == ZoneType.normal:
             return 1
@@ -55,7 +55,7 @@ class Pathfinder:
                 if neighbor.type == ZoneType.blocked:
                     continue
 
-                movement_cost = self.get_movement_cost(neighbor)
+                movement_cost = self._get_movement_cost(neighbor)
                 new_distance = current_distance + movement_cost
                 old_distance = distances.get(neighbor.name, float("inf"))
 
@@ -70,9 +70,3 @@ class Pathfinder:
 
         path_zones = self._get_path(prev, start, end)
         return Path(zones=path_zones, cost=distances[end.name])
-
-    
-
-
-
-
