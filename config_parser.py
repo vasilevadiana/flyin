@@ -52,7 +52,7 @@ class Config:
             print(f"Error parsing the map file: {e}") # TODO raise exception instead of printing
             self.map = None
 
-    def parse_zone_metadata(self, line):
+    def _parse_zone_metadata(self, line):
         data = line.split(" ")
         color = None
         type_ = ZoneType.normal
@@ -67,7 +67,7 @@ class Config:
         # TODO: validate that extra doesnt exist and that color is a valid color, type is a valid type, capacity is a positive integer
         return color, type_, max_drones
 
-    def parse_connection_metadata(self, line):
+    def _parse_connection_metadata(self, line):
         if isinstance(line, list):
             data = line
         else:
@@ -78,7 +78,7 @@ class Config:
                 max_capacity = int(item.split("=")[1])
         return max_capacity
 
-    def parse_zone(self, line) -> Zone:
+    def _parse_zone(self, line) -> Zone:
         parts = line.split(": ")[1].split('[')[0].strip().split(" ")
         if len(parts) != 3:
             raise ValueError(f"Error parsing zone line {repr(line)}. Zone definition format should be: 'start_hub|end_hub|hub: <name> <x> <y> [metadata]'. Hub name should not contain spaces or dashes.")
@@ -91,10 +91,10 @@ class Config:
         match = re.search(r"\[(.*?)\]", line)
         if match:
             metadata = match.group(1)
-            color, type_, max_drones = self.parse_zone_metadata(metadata)
+            color, type_, max_drones = self._parse_zone_metadata(metadata)
         return Zone(name=name, x=x, y=y, color=color, type=type_, max_drones=max_drones)
 
-    def parse_connection(self, line, zones) -> Connection:
+    def _parse_connection(self, line, zones) -> Connection:
         try:
             parts = line.split(" ")[1].strip().split("-")
             zone1_name = parts[0].strip()
@@ -102,7 +102,7 @@ class Config:
         except Exception:
             raise ValueError(f"Error parsing connection line {repr(line)}: parameter missing or invalid format.")
         if len(parts) > 2:
-            max_capacity = self.parse_connection_metadata(parts[2:])
+            max_capacity = self._parse_connection_metadata(parts[2:])
         else:
             max_capacity = 1
         zone1 = None
@@ -152,7 +152,7 @@ class Config:
                         raise ValueError(f"No 'start_hub' declared or declared after connection")
                     elif not fl_end_zone_parsed:
                         raise ValueError(f"No 'end_hub' declared or declared after connection")
-                    connection = self.parse_connection(line, all_zones)
+                    connection = self._parse_connection(line, all_zones)
                     if connection.zone1.name == connection.zone2.name:
                         raise ValueError(f"Connection cannot connect the same zone '{connection.zone1.name}'")
                     elif any(existing.zone1.name == connection.zone1.name and existing.zone2.name == connection.zone2.name or
@@ -163,15 +163,15 @@ class Config:
                         connections.append(connection)
                     parsing_state = "connections"
                 elif line.startswith("start_hub:"):
-                    start_hub = self.parse_zone(line)
+                    start_hub = self._parse_zone(line)
                     all_zones.append(start_hub)
                     fl_start_zone_parsed = 1
                 elif line.startswith("end_hub:"):
-                    end_hub = self.parse_zone(line)
+                    end_hub = self._parse_zone(line)
                     all_zones.append(end_hub)
                     fl_end_zone_parsed = 1
                 elif line.startswith("hub:"):
-                    zone = self.parse_zone(line)
+                    zone = self._parse_zone(line)
                     if zone.name in [z.name for z in all_zones]:
                         raise ValueError(f"Zone name '{zone.name}' must be unique")
                     zones.append(zone)
@@ -181,7 +181,7 @@ class Config:
 
             elif parsing_state == "connections":
                 if line.startswith("connection:"):
-                    connection = self.parse_connection(line, all_zones)
+                    connection = self._parse_connection(line, all_zones)
                     if connection.zone1.name == connection.zone2.name:
                         raise ValueError(f"Connection cannot connect the same zone '{connection.zone1.name}'")
                     elif any(existing.zone1.name == connection.zone1.name and existing.zone2.name == connection.zone2.name or

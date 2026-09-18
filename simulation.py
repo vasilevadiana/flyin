@@ -16,17 +16,21 @@ class Simulation:
 
     def create_drones(self) -> None:
         """Assign one valid shortest route per drone, spreading them across forked alternatives when available."""
-        candidate_paths = self.pathfinder.find_all_shortest_paths(self.map.start_hub, self.map.end_hub)
+        candidate_paths = self.pathfinder.find_all_shortest_paths(self.map.start_hub, self.map.end_hub, self.drones)
         if not candidate_paths:
             raise ValueError("No path from start hub to end hub")
 
         for drone_id in range(1, self.map.nb_drones + 1):
-            path_index = (drone_id - 1) % len(candidate_paths)
-            path = candidate_paths[path_index]
-            drone = Drone(id=drone_id, current_zone=self.map.start_hub, path=Path(zones=list(path.zones), cost=path.cost))
+            path = candidate_paths[(drone_id - 1) % len(candidate_paths)]
+            drone = Drone(
+                id=drone_id,
+                current_zone=self.map.start_hub,
+                path=Path(zones=list(path.zones), cost=path.cost),
+                previous_zone=self.map.start_hub,
+            )
             self.drones.append(drone)
 
-    def all_drones_found_path(self) -> bool:
+    def _all_drones_found_path(self) -> bool:
         """Check if all drones have reached the end hub."""
         return all(drone.current_zone == self.map.end_hub for drone in self.drones)
 
@@ -55,7 +59,10 @@ class Simulation:
             return False
 
         if zone_occupancy is None:
-            zone_occupancy = {zone_name: self._count_zone_occupancy(zone_name) for zone_name in {z.name for z in self.map.zones + [self.map.start_hub, self.map.end_hub]}}
+            zone_occupancy = {
+                zone_name: self._count_zone_occupancy(zone_name)
+                for zone_name in {z.name for z in [*self.map.zones, self.map.start_hub, self.map.end_hub]}
+            }
         if connection_usage is None:
             connection_usage = defaultdict(int)
 
@@ -81,7 +88,7 @@ class Simulation:
 
     def step(self) -> bool:
         """Simulation by one turn. Returns True if all drones have reached the end hub after this step."""
-        finished = self.all_drones_found_path()
+        finished = self._all_drones_found_path()
         if finished:
             return True
 
@@ -94,5 +101,5 @@ class Simulation:
 
         print("\n", end="")
         self.num_turns += 1
-        finished = self.all_drones_found_path()
+        finished = self._all_drones_found_path()
         return finished

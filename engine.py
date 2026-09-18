@@ -17,6 +17,7 @@ class Drone:
     current_zone: Zone
     path: Optional[Path] = None
     path_index: int = 0
+    previous_zone: Optional[Zone] = None
 
 
 @dataclass(frozen=True)
