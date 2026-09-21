@@ -10,7 +10,7 @@ class Pathfinder:
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
 
-    def get_movement_cost(self, zone: Zone) -> int:
+    def _get_movement_cost(self, zone: Zone) -> int:
         """Return the cost of entering a zone."""
         if zone.type == ZoneType.normal:
             return 1
@@ -23,27 +23,22 @@ class Pathfinder:
     def _get_path(self, prev: Dict[str, Optional[str]], start: Zone, end: Zone) -> list[Zone]:
             path: list[Zone] = []
             current_zone_name: Optional[str] = end.name
-    
+
             while current_zone_name is not None:
                 path.append(self._graph.get_zone(current_zone_name))
                 current_zone_name = prev.get(current_zone_name)
-    
+
             path.reverse()
-    
+
             return path
 
-    def find_shortest_path(self, start: Zone, end: Zone) -> Optional[Path]:
-        """Find the lowest-cost path in graph between two zones."""
-
+    def _get_shortest_distances(self, start: Zone) -> Dict[str, int]:
+        """Compute the shortest distance from the start zone to every reachable zone."""
         visited: list[tuple[int, str]] = [(0, start.name)]
-        prev: Dict[str, Optional[str]] = {start.name: None}
         distances: Dict[str, int] = {start.name: 0}
 
         while visited:
             current_distance, current_name = heapq.heappop(visited)
-            if current_name == end.name:
-                break
-
             known_distance = distances.get(current_name, float("inf"))
 
             if current_distance > known_distance:
@@ -55,24 +50,49 @@ class Pathfinder:
                 if neighbor.type == ZoneType.blocked:
                     continue
 
-                movement_cost = self.get_movement_cost(neighbor)
+                movement_cost = self._get_movement_cost(neighbor)
                 new_distance = current_distance + movement_cost
                 old_distance = distances.get(neighbor.name, float("inf"))
 
                 if new_distance < old_distance:
                     distances[neighbor.name] = new_distance
-                    prev[neighbor.name] = current_name
-
                     heapq.heappush(visited, (new_distance, neighbor.name))
 
+        return distances
+
+    def find_all_shortest_paths(self, start: Zone, end: Zone) -> list[Path]:
+        """Return every valid path whose total cost matches the shortest route."""
+        distances = self._get_shortest_distances(start)
         if end.name not in distances:
+            return []
+
+        shortest_cost = distances[end.name]
+        all_paths: list[Path] = []
+
+        def build_path(current_name: str, current_route: list[Zone], visited: set[str]) -> None:
+            if current_name == end.name:
+                all_paths.append(Path(zones=list(current_route), cost=shortest_cost))
+                return
+
+            for edge in self._graph.get_edges(current_name):
+                neighbor = edge.destination
+                if neighbor.type == ZoneType.blocked or neighbor.name in visited:
+                    continue
+
+                next_cost = distances.get(current_name, float("inf")) + self._get_movement_cost(neighbor)
+                if distances.get(neighbor.name, float("inf")) != next_cost:
+                    continue
+
+                visited.add(neighbor.name)
+                build_path(neighbor.name, current_route + [neighbor], visited)
+                visited.remove(neighbor.name)
+
+        build_path(start.name, [start], {start.name})
+        return all_paths
+
+    def find_shortest_path(self, start: Zone, end: Zone) -> Optional[Path]:
+        """Find the lowest-cost path in graph between two zones."""
+        paths = self.find_all_shortest_paths(start, end)
+        if not paths:
             return None
-
-        path_zones = self._get_path(prev, start, end)
-        return Path(zones=path_zones, cost=distances[end.name])
-
-    
-
-
-
-
+        return paths[0]
