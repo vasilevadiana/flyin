@@ -34,17 +34,10 @@ class Visualizer():
         occupancy = self._get_zone_occupancy(zone.name)
         return f"{occupancy}/{zone.max_drones}"
 
-    def get_zone_capacity_label(self, zone) -> str:
-        """Compatibility wrapper used by tests and external callers."""
-        return self._get_zone_capacity_label(zone)
-
     def _get_connection_capacity_label(self, connection) -> str:
         """Return the connection capacity label shown on the line."""
         return str(connection.max_link_capacity)
 
-    def get_connection_capacity_label(self, connection) -> str:
-        """Compatibility wrapper used by tests and external callers."""
-        return self._get_connection_capacity_label(connection)
 
     def _get_normalize_zone_coordinates(self, map):
         """Store normalized coordinates (in range (0,1)) without changing the simulation map."""
