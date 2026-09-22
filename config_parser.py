@@ -171,7 +171,7 @@ class Config:
                     all_zones.append(start_hub)
                     fl_start_zone_parsed = 1
                 elif line.startswith("end_hub:"):
-                    end_hub = self._parse_zone(line)
+                    end_hub = self._parse_zone(line, default_max_drones=nb_drones)
                     all_zones.append(end_hub)
                     fl_end_zone_parsed = 1
                 elif line.startswith("hub:"):
