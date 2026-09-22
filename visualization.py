@@ -21,6 +21,19 @@ class Visualizer():
         self.turn = 0
         self.clock = pg.time.Clock()
 
+    def get_zone_occupancy(self, zone_name: str) -> int:
+        """Return how many drones are currently in a zone."""
+        simulation = getattr(self, 'simulation', None)
+        if simulation is None:
+            return 0
+        drones = getattr(simulation, 'drones', [])
+        return sum(1 for drone in drones if drone.current_zone.name == zone_name)
+
+    def get_zone_capacity_label(self, zone) -> str:
+        """Return the live occupancy string in the format '3/5'."""
+        occupancy = self.get_zone_occupancy(zone.name)
+        return f"{occupancy}/{zone.max_drones}"
+
     def _get_normalize_zone_coordinates(self, map):
         """Store normalized coordinates (in range (0,1)) without changing the simulation map."""
         all_zones = [*map.zones, map.start_hub, map.end_hub]
@@ -50,8 +63,13 @@ class Visualizer():
                 pg.draw.circle(self.surface, center=zone_surf_coord, color=pg.Color(zone.color), radius=10)
             except:
                 pg.draw.circle(self.surface, center=zone_surf_coord, color=pg.Color("pink"), radius=10)
+
+            occupancy_label = font.render(self.get_zone_capacity_label(zone), True, 'Grey')
+            occupancy_rect = occupancy_label.get_rect(center=(zone_surf_coord[0], zone_surf_coord[1] + 18))
+            self.surface.blit(occupancy_label, occupancy_rect)
+
             label = font.render(zone.name, True, 'Grey')
-            label_rect = label.get_rect(topleft=zone_surf_coord)
+            label_rect = label.get_rect(center=(zone_surf_coord[0], zone_surf_coord[1] - 18))
             self.surface.blit(label, label_rect)
 
 
@@ -81,10 +99,11 @@ class Visualizer():
         for drone in self.simulation.drones:
             self.draw_drone_on_given_zone(zone_name=drone.current_zone.name, surface=self.surface)
 
-        self.clock.tick(3)
+        self.clock.tick(1)
         self.turn += 1
         if finished:
             self.simulate_drones = False
+            print(f"Turns: {self.turn}")
 
 
     def start(self):
