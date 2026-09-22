@@ -200,7 +200,6 @@ class Visualizer():
                     )
 
 
-        self.turn = 0
         running = True
         while running:
             events = pg.event.get()
@@ -216,7 +215,6 @@ class Visualizer():
                 self.draw_connections(connection_color)
                 self.draw_zones(font)
                 self.draw_drones_movement_per_turn()
-                self.turn += 1
 
             pw.update(events)
             screen.blit(self.surface, (220, 100))
