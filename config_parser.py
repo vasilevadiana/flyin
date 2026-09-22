@@ -74,7 +74,7 @@ class Config:
             data = line.strip().strip('[').strip(']').split(" ")
         max_capacity = 1
         for item in data:
-            if isinstance(item, str) and item.startswith("max_capacity="):
+            if isinstance(item, str) and item.startswith("max_link_capacity="):
                 max_capacity = int(item.split("=")[1])
         return max_capacity
 
@@ -98,16 +98,15 @@ class Config:
 
     def _parse_connection(self, line, zones) -> Connection:
         line = line.strip()
-        try:
-            parts = line.split(" ")[1].strip().split("-")
-            zone1_name = parts[0].strip()
-            zone2_name = parts[1].strip()
-        except Exception:
+        match = re.match(r"^connection:\s*(\S+)-(\S+)(?:\s*\[(.*?)\])?\s*$", line)
+        if not match:
             raise ValueError(f"Error parsing connection line {repr(line)}: parameter missing or invalid format.")
-        if len(parts) > 2:
-            max_capacity = self._parse_connection_metadata(parts[2:])
-        else:
-            max_capacity = 1
+
+        zone1_name = match.group(1).strip()
+        zone2_name = match.group(2).strip()
+        metadata = match.group(3) or ""
+        max_capacity = self._parse_connection_metadata(metadata) if metadata else 1
+
         zone1 = None
         zone2 = None
         for zone in zones:
