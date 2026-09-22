@@ -34,6 +34,10 @@ class Visualizer():
         occupancy = self.get_zone_occupancy(zone.name)
         return f"{occupancy}/{zone.max_drones}"
 
+    def get_connection_capacity_label(self, connection) -> str:
+        """Return the connection capacity label shown on the line."""
+        return str(connection.max_link_capacity)
+
     def _get_normalize_zone_coordinates(self, map):
         """Store normalized coordinates (in range (0,1)) without changing the simulation map."""
         all_zones = [*map.zones, map.start_hub, map.end_hub]
@@ -82,6 +86,12 @@ class Visualizer():
             zone2_surf_coord = self.coordinates_to_surface(*zone2_norm_coord)
             pg.draw.line(surface=self.surface, color=connection_color, start_pos=zone1_surf_coord, end_pos=zone2_surf_coord)
 
+            mid_x = (zone1_surf_coord[0] + zone2_surf_coord[0]) / 2
+            mid_y = (zone1_surf_coord[1] + zone2_surf_coord[1]) / 2
+            label = pg.font.SysFont('helvetica', 12).render(self.get_connection_capacity_label(conn), True, 'Grey')
+            label_rect = label.get_rect(center=(mid_x, mid_y - 10))
+            self.surface.blit(label, label_rect)
+
 
     def draw_drone_on_given_zone(self, zone_name: str, surface):
         zone_norm_coord = self.normalized_coordinates[zone_name]
@@ -103,7 +113,7 @@ class Visualizer():
         self.turn += 1
         if finished:
             self.simulate_drones = False
-            print(f"Turns: {self.turn}")
+            print(f"Turns: {self.turn}\n")
 
 
     def start(self):
