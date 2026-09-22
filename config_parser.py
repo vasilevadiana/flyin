@@ -56,7 +56,7 @@ class Config:
         data = line.split(" ")
         color = None
         type_ = ZoneType.normal
-        max_drones = 1
+        max_drones = None
         for item in data:
             if item.startswith("color="):
                 color = item.split("=")[1]
@@ -78,7 +78,8 @@ class Config:
                 max_capacity = int(item.split("=")[1])
         return max_capacity
 
-    def _parse_zone(self, line) -> Zone:
+    def _parse_zone(self, line, default_max_drones: int = 1) -> Zone:
+        line = line.strip()
         parts = line.split(": ")[1].split('[')[0].strip().split(" ")
         if len(parts) != 3:
             raise ValueError(f"Error parsing zone line {repr(line)}. Zone definition format should be: 'start_hub|end_hub|hub: <name> <x> <y> [metadata]'. Hub name should not contain spaces or dashes.")
@@ -87,14 +88,16 @@ class Config:
         y = int(parts[2].strip())
         color = None
         type_ = ZoneType.normal
-        capacity = 1
+        max_drones = default_max_drones
         match = re.search(r"\[(.*?)\]", line)
         if match:
             metadata = match.group(1)
-            color, type_, max_drones = self._parse_zone_metadata(metadata)
+            color, type_, max_drones_from_metadata = self._parse_zone_metadata(metadata)
+            max_drones = max_drones_from_metadata if max_drones_from_metadata is not None else max_drones
         return Zone(name=name, x=x, y=y, color=color, type=type_, max_drones=max_drones)
 
     def _parse_connection(self, line, zones) -> Connection:
+        line = line.strip()
         try:
             parts = line.split(" ")[1].strip().split("-")
             zone1_name = parts[0].strip()
@@ -135,8 +138,9 @@ class Config:
         fl_start_zone_parsed = 0
         fl_end_zone_parsed = 0
         parsing_state = "nb_drones"  # Initial state
-        for line in lines:
-            if line.strip() == '' or not line or line.startswith("#"):
+        for raw_line in lines:
+            line = raw_line.strip()
+            if line == '' or not line or line.startswith("#"):
                 continue
 
             if parsing_state == "nb_drones":
@@ -163,7 +167,7 @@ class Config:
                         connections.append(connection)
                     parsing_state = "connections"
                 elif line.startswith("start_hub:"):
-                    start_hub = self._parse_zone(line)
+                    start_hub = self._parse_zone(line, default_max_drones=nb_drones)
                     all_zones.append(start_hub)
                     fl_start_zone_parsed = 1
                 elif line.startswith("end_hub:"):
