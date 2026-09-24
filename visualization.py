@@ -140,7 +140,6 @@ class Visualizer():
 
         def run_simulation():
             simulation = Simulation(self.map)
-            simulation.create_drones()
             self.simulation = simulation
             self.drones = simulation.drones
             self.simulate_drones = True
