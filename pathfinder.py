@@ -32,7 +32,7 @@ class Pathfinder:
 
         return path
 
-    def _get_shortest_distances(self, start: Zone, drones: Optional[list[Drone]] = None) -> Dict[str, int]:
+    def _get_shortest_distances(self, start: Zone) -> Dict[str, int]:
         """Compute the shortest distance from the start zone to every reachable zone."""
         visited: list[tuple[int, str]] = [(0, start.name)]
         distances: Dict[str, int] = {start.name: 0}
@@ -60,9 +60,9 @@ class Pathfinder:
 
         return distances
 
-    def find_all_shortest_paths(self, start: Zone, end: Zone, drones: Optional[list[Drone]] = None) -> list[Path]:
+    def find_all_shortest_paths(self, start: Zone, end: Zone) -> list[Path]:
         """Return every valid path whose total cost matches the shortest route."""
-        distances = self._get_shortest_distances(start, drones)
+        distances = self._get_shortest_distances(start)
         if end.name not in distances:
             return []
 
