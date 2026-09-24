@@ -9,14 +9,15 @@ class Simulation:
     """Current state of the drones on the map."""
     def __init__(self, map: Map) -> None:
         self.map = map
-        self.drones = []
         self.graph = Graph(map)
-        self.pathfinder = Pathfinder(self.graph)
+        self.pathfinder = Pathfinder()
+        self.drones = self._create_drones()
         self.num_turns = 0
 
-    def create_drones(self) -> None:
+    def _create_drones(self) -> list[Drone]:
         """Assign one valid shortest route per drone, spreading them across forked alternatives when available."""
-        candidate_paths = self.pathfinder.find_all_shortest_paths(self.map.start_hub, self.map.end_hub, self.drones)
+        drones = []
+        candidate_paths = self.pathfinder.find_all_shortest_paths(self.map.start_hub, self.map.end_hub, self.graph)
         if not candidate_paths:
             raise ValueError("No path from start hub to end hub")
 
@@ -28,7 +29,8 @@ class Simulation:
                 path=Path(zones=list(path.zones), cost=path.cost),
                 previous_zone=self.map.start_hub,
             )
-            self.drones.append(drone)
+            drones.append(drone)
+        return drones
 
     def _all_drones_found_path(self) -> bool:
         """Check if all drones have reached the end hub."""
