@@ -10,28 +10,15 @@ class Pathfinder:
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
 
-    def _get_occupation_penalty(self, zone: Zone, drones: Optional[list[Drone]] = None) -> int:
-        """Add a cost penalty for entering a zone that is already crowded."""
-        if not drones:
-            return 0
-
-        occupancy = sum(
-            1 for drone in drones
-            if drone.current_zone is not None and drone.current_zone.name == zone.name
-        )
-        if occupancy >= zone.max_drones:
-            return 1000
-        return occupancy * 25
-
     def _get_movement_cost(self, zone: Zone) -> int:
         """Return the cost of entering a zone."""
         if zone.type == ZoneType.normal:
             return 2
-        if zone.type == ZoneType.priority:  # TODO always choose priority!!!
+        if zone.type == ZoneType.priority:
             return 1
         if zone.type == ZoneType.restricted:
             return 3
-        return 1  # 1 is default cost
+        return 1
 
     def _get_path(self, prev: Dict[str, Optional[str]], start: Zone, end: Zone) -> list[Zone]:
         path: list[Zone] = []
@@ -63,7 +50,7 @@ class Pathfinder:
                 if neighbor.type == ZoneType.blocked:
                     continue
 
-                movement_cost = self._get_movement_cost(neighbor) + self._get_occupation_penalty(neighbor, drones)
+                movement_cost = self._get_movement_cost(neighbor)
                 new_distance = current_distance + movement_cost
                 old_distance = distances.get(neighbor.name, float("inf"))
 
@@ -92,7 +79,7 @@ class Pathfinder:
                 if neighbor.type == ZoneType.blocked or neighbor.name in visited:
                     continue
 
-                next_cost = distances.get(current_name, float("inf")) + self._get_movement_cost(neighbor) + self._get_occupation_penalty(neighbor, drones)
+                next_cost = distances.get(current_name, float("inf")) + self._get_movement_cost(neighbor)
                 if distances.get(neighbor.name, float("inf")) != next_cost:
                     continue
 
