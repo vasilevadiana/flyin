@@ -10,14 +10,14 @@ class Simulation:
     def __init__(self, map: Map) -> None:
         self.map = map
         self.graph = Graph(map)
-        self.pathfinder = Pathfinder(self.graph)
+        self.pathfinder = Pathfinder()
         self.drones = self._create_drones()
         self.num_turns = 0
 
     def _create_drones(self) -> list[Drone]:
         """Assign one valid shortest route per drone, spreading them across forked alternatives when available."""
         drones = []
-        candidate_paths = self.pathfinder.find_all_shortest_paths(self.map.start_hub, self.map.end_hub)
+        candidate_paths = self.pathfinder.find_all_shortest_paths(self.map.start_hub, self.map.end_hub, self.graph)
         if not candidate_paths:
             raise ValueError("No path from start hub to end hub")
 
