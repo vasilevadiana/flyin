@@ -17,10 +17,11 @@ class Pathfinder:
             return 3
         return 1
 
-    def _get_shortest_distances(self, start: Zone, graph: Graph) -> Dict[str, int]:
+    def _get_shortest_distances(self, start: Zone, graph: Graph) -> Optional[Path]:
         """Compute the shortest distance from the start zone to every reachable zone."""
         visited: list[tuple[int, str]] = [(0, start.name)]
         distances: Dict[str, int] = {start.name: 0}
+        previous: Dict[str, str] = {}
 
         while visited:
             current_distance, current_name = heapq.heappop(visited)
@@ -41,43 +42,25 @@ class Pathfinder:
 
                 if new_distance < old_distance:
                     distances[neighbor.name] = new_distance
+                    previous[neighbor.name] = current_name
                     heapq.heappush(visited, (new_distance, neighbor.name))
 
-        return distances
+        return distances, previous
 
-    def find_all_shortest_paths(self, start: Zone, end: Zone, graph: Graph) -> list[Path]:
+    def find_shortest_path(self, start: Zone, end: Zone, graph: Graph) -> list[Path]:
         """Return every valid path whose total cost matches the shortest route."""
-        distances = self._get_shortest_distances(start, graph)
+        distances, previous = self._get_shortest_distances(start, graph)
         if end.name not in distances:
-            return []
-
-        shortest_cost = distances[end.name]
-        all_paths: list[Path] = []
-
-        def build_path(current_name: str, current_route: list[Zone], visited: set[str]) -> None:
-            if current_name == end.name:
-                all_paths.append(Path(zones=list(current_route), cost=shortest_cost))
-                return
-
-            for edge in graph.get_edges(current_name):
-                neighbor = edge.destination
-                if neighbor.type == ZoneType.blocked or neighbor.name in visited:
-                    continue
-
-                next_cost = distances.get(current_name, float("inf")) + self._get_movement_cost(neighbor)
-                if distances.get(neighbor.name, float("inf")) != next_cost:
-                    continue
-
-                visited.add(neighbor.name)
-                build_path(neighbor.name, current_route + [neighbor], visited)
-                visited.remove(neighbor.name)
-
-        build_path(start.name, [start], {start.name})
-        return all_paths
-
-    def find_shortest_path(self, start: Zone, end: Zone, graph: Graph) -> Optional[Path]:
-        """Find the lowest-cost path in graph between two zones."""
-        paths = self.find_all_shortest_paths(start, end, graph)
-        if not paths:
             return None
-        return paths[0]
+
+        route = []
+        current_name = end.name
+        while current_name != start.name:
+            route.append(current_name)
+            current_name = previous[current_name]
+
+        route.append(start.name)
+        route.reverse()
+        # Convert zone names back to Zone objects 
+        zones = [graph.get_zone(name) for name in route]
+        return Path(zones=zones, cost=distances[end.name])

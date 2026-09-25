@@ -17,12 +17,11 @@ class Simulation:
     def _create_drones(self) -> list[Drone]:
         """Assign one valid shortest route per drone, spreading them across forked alternatives when available."""
         drones = []
-        candidate_paths = self.pathfinder.find_all_shortest_paths(self.map.start_hub, self.map.end_hub, self.graph)
-        if not candidate_paths:
+        path = self.pathfinder.find_shortest_path(self.map.start_hub, self.map.end_hub, self.graph)
+        if not path:
             raise ValueError("No path from start hub to end hub")
 
         for drone_id in range(1, self.map.nb_drones + 1):
-            path = candidate_paths[(drone_id - 1) % len(candidate_paths)]
             drone = Drone(
                 id=drone_id,
                 current_zone=self.map.start_hub,
