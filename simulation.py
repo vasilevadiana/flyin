@@ -17,15 +17,15 @@ class Simulation:
     def _create_drones(self) -> list[Drone]:
         """Assign one valid shortest route per drone, spreading them across forked alternatives when available."""
         drones = []
-        path = self.pathfinder.find_shortest_path(self.map.start_hub, self.map.end_hub, self.graph)
-        if not path:
-            raise ValueError("No path from start hub to end hub")
+        # path = self.pathfinder.find_shortest_path(self.map.start_hub, self.map.end_hub, self.graph)
+        # if not path:
+        #     raise ValueError("No path from start hub to end hub")
 
         for drone_id in range(1, self.map.nb_drones + 1):
             drone = Drone(
                 id=drone_id,
                 current_zone=self.map.start_hub,
-                path=Path(zones=list(path.zones), cost=path.cost),
+                path=None, #Path(zones=list(path.zones), cost=path.cost),
                 previous_zone=self.map.start_hub,
             )
             drones.append(drone)
@@ -98,6 +98,17 @@ class Simulation:
         connection_usage: dict[frozenset[str], int] = defaultdict(int)
 
         for drone in sorted(self.drones, key=lambda item: item.id):
+            if drone.current_zone == self.map.end_hub:
+                continue
+
+            # recalculating the path using the current occupation situation
+            path = self.pathfinder.find_shortest_path(drone.current_zone, self.map.end_hub, self.graph, zone_occupancy, connection_usage)
+            if path is None:
+                continue
+
+            drone.path = path
+            drone.path_index = 0
+
             self.move_drone(drone, zone_occupancy=zone_occupancy, connection_usage=connection_usage)
 
         print("\n", end="")

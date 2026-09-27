@@ -17,7 +17,21 @@ class Pathfinder:
             return 3
         return 1
 
-    def _get_shortest_distances(self, start: Zone, graph: Graph) -> Optional[Path]:
+    def _get_zone_occupation_cost(self, zone: Zone, zone_occupancy: dict[str, int]) -> int:
+        """Return an additional cost based on zone occupancy."""
+        occupancy = zone_occupancy.get(zone.name, 0)
+        if occupancy >= zone.max_drones:
+            return 1000000 # TODO maybe inf?
+        if zone.max_drones == 0:
+            return 1000000
+        return occupancy
+
+    def _get_connection_occupation_cost(self, source_name: str, destination_name: str, connection_usage: dict[frozenset[str], int]) -> int:
+        """Return an additional cost based on connection usage."""
+        connection_key = frozenset({source_name, destination_name})
+        return connection_usage.get(connection_key, 0)
+
+    def _get_shortest_distances(self, start: Zone, graph: Graph, zone_occupancy: dict[str, int], connection_usage: dict[frozenset[str], int]) -> Optional[Path]:
         """Compute the shortest distance from the start zone to every reachable zone."""
         visited: list[tuple[int, str]] = [(0, start.name)]
         distances: Dict[str, int] = {start.name: 0}
@@ -36,8 +50,14 @@ class Pathfinder:
                 if neighbor.type == ZoneType.blocked:
                     continue
 
+                zone_occupation = self._get_zone_occupation_cost( neighbor, zone_occupancy)
+                if zone_occupation >= 1000000:
+                    continue
+
+                connection_occupation_cost = self._get_connection_occupation_cost(current_name, neighbor.name, connection_usage)
+
                 movement_cost = self._get_movement_cost(neighbor)
-                new_distance = current_distance + movement_cost
+                new_distance = current_distance + movement_cost + zone_occupation + connection_occupation_cost
                 old_distance = distances.get(neighbor.name, float("inf"))
 
                 if new_distance < old_distance:
@@ -47,9 +67,9 @@ class Pathfinder:
 
         return distances, previous
 
-    def find_shortest_path(self, start: Zone, end: Zone, graph: Graph) -> list[Path]:
+    def find_shortest_path(self, start: Zone, end: Zone, graph: Graph, zone_occupancy: dict[str, int], connection_usage: dict[frozenset[str], int]) -> list[Path]:
         """Return every valid path whose total cost matches the shortest route."""
-        distances, previous = self._get_shortest_distances(start, graph)
+        distances, previous = self._get_shortest_distances(start, graph, zone_occupancy, connection_usage)
         if end.name not in distances:
             return None
 
