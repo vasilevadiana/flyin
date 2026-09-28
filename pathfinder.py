@@ -21,18 +21,18 @@ class Pathfinder:
         """Return an additional cost based on zone occupancy."""
         occupancy = zone_occupancy.get(zone.name, 0)
         if occupancy >= zone.max_drones:
-            return 1000000 # TODO maybe inf?
+            return 1000000
         if zone.max_drones == 0:
             return 1000000
-        return occupancy
+        return (occupancy + 1) * 10
 
     def _get_connection_occupation_cost(self, source_name: str, destination_name: str, connection_usage: dict[frozenset[str], int]) -> int:
         """Return an additional cost based on connection usage."""
         connection_key = frozenset({source_name, destination_name})
-        return connection_usage.get(connection_key, 0)
+        return connection_usage.get(connection_key, 0) * 5
 
-    def _get_shortest_distances(self, start: Zone, graph: Graph, zone_occupancy: dict[str, int], connection_usage: dict[frozenset[str], int]) -> Optional[Path]:
-        """Compute the shortest distance from the start zone to every reachable zone."""
+    def find_shortest_path(self, start: Zone, end: Zone, graph: Graph, zone_occupancy: dict[str, int], connection_usage: dict[frozenset[str], int]) -> Optional[Path]:
+        """Find shortest path from the start zone to end zone ."""
         visited: list[tuple[int, str]] = [(0, start.name)]
         distances: Dict[str, int] = {start.name: 0}
         previous: Dict[str, str] = {}
@@ -65,11 +65,6 @@ class Pathfinder:
                     previous[neighbor.name] = current_name
                     heapq.heappush(visited, (new_distance, neighbor.name))
 
-        return distances, previous
-
-    def find_shortest_path(self, start: Zone, end: Zone, graph: Graph, zone_occupancy: dict[str, int], connection_usage: dict[frozenset[str], int]) -> list[Path]:
-        """Return every valid path whose total cost matches the shortest route."""
-        distances, previous = self._get_shortest_distances(start, graph, zone_occupancy, connection_usage)
         if end.name not in distances:
             return None
 
@@ -81,6 +76,5 @@ class Pathfinder:
 
         route.append(start.name)
         route.reverse()
-        # Convert zone names back to Zone objects 
         zones = [graph.get_zone(name) for name in route]
         return Path(zones=zones, cost=distances[end.name])

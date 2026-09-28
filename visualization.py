@@ -4,9 +4,14 @@ import pygame as pg
 import pygame_widgets as pw
 from pygame_widgets.button import Button
 from pygame_widgets.dropdown import Dropdown
-from config_parser import Config, Map
-from engine import Graph, Path, Drone
-from simulation import Simulation
+try:
+    from .config_parser import Config, Map
+    from .engine import Graph, Path, Drone
+    from .simulation import Simulation
+except ImportError:
+    from config_parser import Config, Map
+    from engine import Graph, Path, Drone
+    from simulation import Simulation
 import time
 
 

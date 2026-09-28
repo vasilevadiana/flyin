@@ -1,4 +1,7 @@
-from config_parser import Map, Zone
+try:
+    from .config_parser import Map, Zone
+except ImportError:
+    from config_parser import Map, Zone
 from dataclasses import dataclass
 from typing import Optional
 
