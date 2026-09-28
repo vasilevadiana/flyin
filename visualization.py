@@ -196,7 +196,7 @@ class Visualizer():
             # draw drone on start zone
             self._draw_drone_on_given_zone(self.map.start_hub.name)
 
-        Button(
+        button_choose_map = Button(
             screen,
             220, 10,
             120, 30,
@@ -207,8 +207,9 @@ class Visualizer():
             pressedColour=lightblue,
             onClick=change_map
         )
+        button_choose_map
 
-        Button(
+        button_run_simulation = Button(
             screen,
             350, 10,
             120, 30,
@@ -219,6 +220,7 @@ class Visualizer():
             pressedColour=lightgreen,
             onClick=run_simulation
         )
+        button_run_simulation
 
         running = True
         while running:
