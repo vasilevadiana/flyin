@@ -48,8 +48,12 @@ class Graph:
             source = connection.zone1
             destination = connection.zone2
             capacity = connection.max_link_capacity
-            self._adjacency[source.name].append(Edge(source, destination, capacity))
-            self._adjacency[destination.name].append(Edge(destination, source, capacity))
+            self._adjacency[source.name].append(Edge(source,
+                                                     destination,
+                                                     capacity))
+            self._adjacency[destination.name].append(Edge(destination,
+                                                          source,
+                                                          capacity))
 
     def get_edges(self, zone_name: str) -> list[Edge]:
         """Return all edges from given zone"""
@@ -64,4 +68,3 @@ class Graph:
                 if edge.destination.name == zone_name:
                     return edge.destination
         return None
-

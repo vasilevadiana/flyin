@@ -1,4 +1,5 @@
 from enum import Enum
+from os import PathLike
 from pydantic import BaseModel, model_validator, Field
 import re
 
@@ -45,29 +46,32 @@ class Map(BaseModel):
 
 class Config:
     """Class representing a map."""
-    def __init__(self, path):
+    def __init__(self, path: str | PathLike[str]) -> None:
         try:
             self.map = self.parse_config(path)
         except Exception as e:
-            print(f"Error parsing the map file: {e}") # TODO raise exception instead of printing
-            self.map = None
+            raise ValueError(f"Error parsing the map file: {e}")
 
-    def _parse_zone_metadata(self, line):
+    def _get_zone_metadata(self, line: str) ->\
+            tuple[str | None, ZoneType, int | None]:
         data = line.split(" ")
-        color = None
-        type_ = ZoneType.normal
-        max_drones = None
+        color: str | None = None
+        type_: ZoneType = ZoneType.normal
+        max_drones: int | None = None
         for item in data:
             if item.startswith("color="):
                 color = item.split("=")[1]
             elif item.startswith("type="):
-                type_ = item.split("=")[1]
+                type_value = item.split("=")[1]
+                try:
+                    type_ = ZoneType(type_value)
+                except ValueError:
+                    type_ = ZoneType.normal
             elif item.startswith("max_drones="):
                 max_drones = int(item.split("=")[1])
-        # TODO: validate that extra doesnt exist and that color is a valid color, type is a valid type, capacity is a positive integer
         return color, type_, max_drones
 
-    def _parse_connection_metadata(self, line):
+    def _get_connection_metadata(self, line: str) -> int:
         if isinstance(line, list):
             data = line
         else:
@@ -78,34 +82,46 @@ class Config:
                 max_capacity = int(item.split("=")[1])
         return max_capacity
 
-    def _parse_zone(self, line, default_max_drones: int = 1) -> Zone:
+    def _parse_zone(self, line: str, default_max_drones: int = 1) -> Zone:
         line = line.strip()
         parts = line.split(": ")[1].split('[')[0].strip().split(" ")
         if len(parts) != 3:
-            raise ValueError(f"Error parsing zone line {repr(line)}. Zone definition format should be: 'start_hub|end_hub|hub: <name> <x> <y> [metadata]'. Hub name should not contain spaces or dashes.")
+            raise ValueError(f"Error parsing zone line {repr(line)}. \
+                        Zone definition format should be: \
+                        'start_hub|end_hub|hub: <name> <x> <y> [metadata]'.\
+                        Hub name should not contain spaces or dashes.")
         name = parts[0].strip()
         x = int(parts[1].strip())
         y = int(parts[2].strip())
-        color = None
-        type_ = ZoneType.normal
+        color: str | None = None
+        type_: ZoneType = ZoneType.normal
         max_drones = default_max_drones
         match = re.search(r"\[(.*?)\]", line)
         if match:
             metadata = match.group(1)
-            color, type_, max_drones_from_metadata = self._parse_zone_metadata(metadata)
-            max_drones = max_drones_from_metadata if max_drones_from_metadata is not None else max_drones
-        return Zone(name=name, x=x, y=y, color=color, type=type_, max_drones=max_drones)
+            color, type_, max_drones_parsed = self._get_zone_metadata(metadata)
+            max_drones = max_drones_parsed \
+                if max_drones_parsed is not None else max_drones
+        return Zone(name=name,
+                    x=x,
+                    y=y,
+                    color=color or "gray",
+                    type=type_,
+                    max_drones=max_drones)
 
-    def _parse_connection(self, line, zones) -> Connection:
+    def _parse_connection(self, line: str, zones: list[Zone]) -> Connection:
         line = line.strip()
-        match = re.match(r"^connection:\s*(\S+)-(\S+)(?:\s*\[(.*?)\])?\s*$", line)
+        match = re.match(r"^connection:\s*(\S+)-(\S+)(?:\s*\[(.*?)\])?\s*$",
+                         line)
         if not match:
-            raise ValueError(f"Error parsing connection line {repr(line)}: parameter missing or invalid format.")
+            raise ValueError(f"Error parsing connection line {repr(line)}: \
+                             parameter missing or invalid format.")
 
         zone1_name = match.group(1).strip()
         zone2_name = match.group(2).strip()
         metadata = match.group(3) or ""
-        max_capacity = self._parse_connection_metadata(metadata) if metadata else 1
+        max_capacity = self._get_connection_metadata(metadata)\
+            if metadata else 1
 
         zone1 = None
         zone2 = None
@@ -116,24 +132,26 @@ class Config:
                 zone2 = zone.copy()
 
         if zone1 is None or zone2 is None:
-            raise ValueError(f"Connection references unknown zones '{zone1_name}' and '{zone2_name}'")
+            raise ValueError(f"Connection references unknown \
+                             zones '{zone1_name}' and '{zone2_name}'")
 
-        return Connection(zone1=zone1, zone2=zone2, max_link_capacity=max_capacity)
+        return Connection(zone1=zone1,
+                          zone2=zone2,
+                          max_link_capacity=max_capacity)
 
-    def parse_config(self, path) -> Map:
+    def parse_config(self, path: str | PathLike[str]) -> Map:
         try:
             with open(path, "r") as f:
                 lines = f.readlines()
         except Exception as e:
-            print(f"Error reading the map file: {e}") # TODO raise exception instead of printing
-            return None
+            raise ValueError(f"Error reading the map file: {e}")
 
-        nb_drones = None
-        start_hub = None
-        end_hub = None
-        zones = []
-        connections = []
-        all_zones = []
+        nb_drones: int = 0
+        start_hub: Zone | None = None
+        end_hub: Zone | None = None
+        zones: list[Zone] = []
+        connections: list[Connection] = []
+        all_zones: list[Zone] = []
         fl_start_zone_parsed = 0
         fl_end_zone_parsed = 0
         parsing_state = "nb_drones"  # Initial state
@@ -148,35 +166,44 @@ class Config:
                     parsing_state = "hubs"
                 else:
                     raise ValueError(f"Unknown line type: {repr(line)}")
-    
+
             elif parsing_state == "hubs":
                 if line.startswith("connection:"):
                     if not fl_start_zone_parsed:
-                        raise ValueError(f"No 'start_hub' declared or declared after connection")
+                        raise ValueError("No 'start_hub' declared \
+                                         or declared after connection")
                     elif not fl_end_zone_parsed:
-                        raise ValueError(f"No 'end_hub' declared or declared after connection")
+                        raise ValueError("No 'end_hub' declared \
+                                         or declared after connection")
                     connection = self._parse_connection(line, all_zones)
                     if connection.zone1.name == connection.zone2.name:
-                        raise ValueError(f"Connection cannot connect the same zone '{connection.zone1.name}'")
-                    elif any(existing.zone1.name == connection.zone1.name and existing.zone2.name == connection.zone2.name or
-                            existing.zone1.name == connection.zone2.name and existing.zone2.name == connection.zone1.name
-                            for existing in connections):
-                        raise ValueError(f"Connection between '{connection.zone1.name}' and '{connection.zone2.name}' already exists")
+                        raise ValueError(f"Connection cannot connect the \
+                                         same zone '{connection.zone1.name}'")
+                    elif any(existing.zone1.name == connection.zone1.name
+                             and existing.zone2.name == connection.zone2.name
+                             or existing.zone1.name == connection.zone2.name
+                             and existing.zone2.name == connection.zone1.name
+                             for existing in connections):
+                        raise ValueError(f"Connection between \
+                                         '{connection.zone1.name}'\
+                                         and '{connection.zone2.name}'\
+                                         already exists")
                     else:
                         connections.append(connection)
                     parsing_state = "connections"
                 elif line.startswith("start_hub:"):
-                    start_hub = self._parse_zone(line, default_max_drones=nb_drones)
+                    start_hub = self._parse_zone(line, nb_drones)
                     all_zones.append(start_hub)
                     fl_start_zone_parsed = 1
                 elif line.startswith("end_hub:"):
-                    end_hub = self._parse_zone(line, default_max_drones=nb_drones)
+                    end_hub = self._parse_zone(line, nb_drones)
                     all_zones.append(end_hub)
                     fl_end_zone_parsed = 1
                 elif line.startswith("hub:"):
                     zone = self._parse_zone(line)
                     if zone.name in [z.name for z in all_zones]:
-                        raise ValueError(f"Zone name '{zone.name}' must be unique")
+                        raise ValueError(f"Zone name '{zone.name}' \
+                                         must be unique")
                     zones.append(zone)
                     all_zones.append(zone)
                 else:
@@ -186,15 +213,24 @@ class Config:
                 if line.startswith("connection:"):
                     connection = self._parse_connection(line, all_zones)
                     if connection.zone1.name == connection.zone2.name:
-                        raise ValueError(f"Connection cannot connect the same zone '{connection.zone1.name}'")
-                    elif any(existing.zone1.name == connection.zone1.name and existing.zone2.name == connection.zone2.name or
-                            existing.zone1.name == connection.zone2.name and existing.zone2.name == connection.zone1.name
-                            for existing in connections):
-                        raise ValueError(f"Connection between '{connection.zone1.name}' and '{connection.zone2.name}' already exists")
+                        raise ValueError(f"Connection cannot connect the \
+                                         same zone '{connection.zone1.name}'")
+                    elif any(existing.zone1.name == connection.zone1.name
+                             and existing.zone2.name == connection.zone2.name
+                             or existing.zone1.name == connection.zone2.name
+                             and existing.zone2.name == connection.zone1.name
+                             for existing in connections):
+                        raise ValueError(f"Connection between \
+                                         '{connection.zone1.name}' \
+                                         and '{connection.zone2.name}' \
+                                         already exists")
                     else:
                         connections.append(connection)
-                elif line.startswith("hub:") or line.startswith("start_hub:") or line.startswith("end_hub:"):
-                    raise ValueError(f"All hubs should be declared befor connections: {repr(line)}")
+                elif line.startswith("hub:") \
+                        or line.startswith("start_hub:")\
+                        or line.startswith("end_hub:"):
+                    raise ValueError(f"All hubs should be declared \
+                                     befor connections: {repr(line)}")
                 else:
                     raise ValueError(f"Unknown line type: {repr(line)}")
 
@@ -207,5 +243,8 @@ class Config:
         if not connections:
             raise ValueError("No connections defined")
         # TODO all hubs connected
-        
-        return Map(nb_drones=nb_drones, start_hub=start_hub, end_hub=end_hub, zones=zones, connections=connections)
+        return Map(nb_drones=nb_drones,
+                   start_hub=start_hub,
+                   end_hub=end_hub,
+                   zones=zones,
+                   connections=connections)
