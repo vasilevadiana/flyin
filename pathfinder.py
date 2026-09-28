@@ -1,4 +1,4 @@
-from engine import Graph, Path, Drone
+from engine import Graph, Path
 from config_parser import Zone, ZoneType
 import heapq
 from typing import Dict, Optional
@@ -17,7 +17,9 @@ class Pathfinder:
             return 3
         return 1
 
-    def _get_zone_occupation_cost(self, zone: Zone, zone_occupancy: dict[str, int]) -> int:
+    def _get_zone_occup_cost(self,
+                             zone: Zone,
+                             zone_occupancy: dict[str, int]) -> int:
         """Return an additional cost based on zone occupancy."""
         occupancy = zone_occupancy.get(zone.name, 0)
         if occupancy >= zone.max_drones:
@@ -26,12 +28,22 @@ class Pathfinder:
             return 1000000
         return (occupancy + 1) * 10
 
-    def _get_connection_occupation_cost(self, source_name: str, destination_name: str, connection_usage: dict[frozenset[str], int]) -> int:
+    def _get_conn_occup_cost(self,
+                             source_name: str,
+                             destination_name: str,
+                             connection_usage:
+                             dict[frozenset[str], int]) -> int:
         """Return an additional cost based on connection usage."""
         connection_key = frozenset({source_name, destination_name})
         return connection_usage.get(connection_key, 0) * 5
 
-    def find_shortest_path(self, start: Zone, end: Zone, graph: Graph, zone_occupancy: dict[str, int], connection_usage: dict[frozenset[str], int]) -> Optional[Path]:
+    def find_shortest_path(self,
+                           start: Zone,
+                           end: Zone,
+                           graph: Graph,
+                           zone_occupancy: dict[str, int],
+                           connection_usage:
+                           dict[frozenset[str], int]) -> Optional[Path]:
         """Find shortest path from the start zone to end zone ."""
         visited: list[tuple[int, str]] = [(0, start.name)]
         distances: Dict[str, int] = {start.name: 0}
@@ -50,14 +62,22 @@ class Pathfinder:
                 if neighbor.type == ZoneType.blocked:
                     continue
 
-                zone_occupation = self._get_zone_occupation_cost( neighbor, zone_occupancy)
+                zone_occupation = self._get_zone_occup_cost(neighbor,
+                                                            zone_occupancy)
                 if zone_occupation >= 1000000:
                     continue
 
-                connection_occupation_cost = self._get_connection_occupation_cost(current_name, neighbor.name, connection_usage)
+                conn_occup_cost = self._get_conn_occup_cost(current_name,
+                                                            neighbor.name,
+                                                            connection_usage)
 
                 movement_cost = self._get_movement_cost(neighbor)
-                new_distance = current_distance + movement_cost + zone_occupation + connection_occupation_cost
+                new_distance = (
+                    current_distance
+                    + movement_cost
+                    + zone_occupation
+                    + conn_occup_cost
+                )
                 old_distance = distances.get(neighbor.name, float("inf"))
 
                 if new_distance < old_distance:

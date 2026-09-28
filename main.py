@@ -1,4 +1,3 @@
-from config_parser import Config
 from visualization import Visualizer
 
 
@@ -8,9 +7,12 @@ def get_maps_from_folder(folder_path: str) -> list[str]:
     maps = []
     for foldername in os.listdir(folder_path):
         if os.path.isdir(os.path.join(folder_path, foldername)):
-            for filename in os.listdir(os.path.join(folder_path, foldername)):
+            for filename in os.listdir(os.path.join(folder_path,
+                                                    foldername)):
                 if filename.endswith(".txt"):
-                    maps.append(os.path.join(folder_path, foldername, filename))
+                    maps.append(os.path.join(folder_path,
+                                             foldername,
+                                             filename))
     return maps
 
 

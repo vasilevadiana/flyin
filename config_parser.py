@@ -1,4 +1,5 @@
 from enum import Enum
+from os import PathLike
 from pydantic import BaseModel, model_validator, Field
 import re
 
@@ -45,28 +46,32 @@ class Map(BaseModel):
 
 class Config:
     """Class representing a map."""
-    def __init__(self, path):
+    def __init__(self, path: str | PathLike[str]) -> None:
         try:
             self.map = self.parse_config(path)
         except Exception as e:
-            self.map = None
             raise ValueError(f"Error parsing the map file: {e}")
 
-    def _get_zone_metadata(self, line):
+    def _get_zone_metadata(self, line: str) ->\
+            tuple[str | None, ZoneType, int | None]:
         data = line.split(" ")
-        color = None
-        type_ = ZoneType.normal
-        max_drones = None
+        color: str | None = None
+        type_: ZoneType = ZoneType.normal
+        max_drones: int | None = None
         for item in data:
             if item.startswith("color="):
                 color = item.split("=")[1]
             elif item.startswith("type="):
-                type_ = item.split("=")[1]
+                type_value = item.split("=")[1]
+                try:
+                    type_ = ZoneType(type_value)
+                except ValueError:
+                    type_ = ZoneType.normal
             elif item.startswith("max_drones="):
                 max_drones = int(item.split("=")[1])
         return color, type_, max_drones
 
-    def _get_connection_metadata(self, line):
+    def _get_connection_metadata(self, line: str) -> int:
         if isinstance(line, list):
             data = line
         else:
@@ -77,7 +82,7 @@ class Config:
                 max_capacity = int(item.split("=")[1])
         return max_capacity
 
-    def _parse_zone(self, line, default_max_drones: int = 1) -> Zone:
+    def _parse_zone(self, line: str, default_max_drones: int = 1) -> Zone:
         line = line.strip()
         parts = line.split(": ")[1].split('[')[0].strip().split(" ")
         if len(parts) != 3:
@@ -88,19 +93,23 @@ class Config:
         name = parts[0].strip()
         x = int(parts[1].strip())
         y = int(parts[2].strip())
-        color = None
-        type_ = ZoneType.normal
+        color: str | None = None
+        type_: ZoneType = ZoneType.normal
         max_drones = default_max_drones
         match = re.search(r"\[(.*?)\]", line)
         if match:
             metadata = match.group(1)
             color, type_, max_drones_parsed = self._get_zone_metadata(metadata)
-            max_drones = max_drones_parsed\
+            max_drones = max_drones_parsed \
                 if max_drones_parsed is not None else max_drones
-        return Zone(name=name, x=x, y=y, color=color,
-                    type=type_, max_drones=max_drones)
+        return Zone(name=name,
+                    x=x,
+                    y=y,
+                    color=color or "gray",
+                    type=type_,
+                    max_drones=max_drones)
 
-    def _parse_connection(self, line, zones) -> Connection:
+    def _parse_connection(self, line: str, zones: list[Zone]) -> Connection:
         line = line.strip()
         match = re.match(r"^connection:\s*(\S+)-(\S+)(?:\s*\[(.*?)\])?\s*$",
                          line)
@@ -130,19 +139,19 @@ class Config:
                           zone2=zone2,
                           max_link_capacity=max_capacity)
 
-    def parse_config(self, path) -> Map:
+    def parse_config(self, path: str | PathLike[str]) -> Map:
         try:
             with open(path, "r") as f:
                 lines = f.readlines()
         except Exception as e:
             raise ValueError(f"Error reading the map file: {e}")
 
-        nb_drones = None
-        start_hub = None
-        end_hub = None
-        zones = []
-        connections = []
-        all_zones = []
+        nb_drones: int = 0
+        start_hub: Zone | None = None
+        end_hub: Zone | None = None
+        zones: list[Zone] = []
+        connections: list[Connection] = []
+        all_zones: list[Zone] = []
         fl_start_zone_parsed = 0
         fl_end_zone_parsed = 0
         parsing_state = "nb_drones"  # Initial state
