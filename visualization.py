@@ -227,8 +227,11 @@ class Visualizer():
             events = pg.event.get()
             for event in events:
                 if event.type == pg.QUIT:
-                    pg.quit()
                     running = False
+                    break
+
+            if not running:
+                break
 
             screen.fill(screen_color)
 
@@ -247,3 +250,5 @@ class Visualizer():
             pw.update(events)
             screen.blit(self.surface, surface_pos)
             pg.display.update()
+
+        pg.quit()
