@@ -86,8 +86,14 @@ class Simulation:
         if current_link_usage + 1 > link_capacity:
             return False
 
-        drone.previous_zone = drone.current_zone
-        drone.current_zone = next_zone
+        print(drone.current_zone.type)
+        if drone.previous_zone.type == "restricted":
+            print("hi")
+            drone.previous_zone = drone.previous_zone
+            drone.current_zone = drone.previous_zone
+        else:
+            drone.previous_zone = drone.current_zone
+            drone.current_zone = next_zone
         print(f"D{drone.id}-{drone.current_zone.name}", end=' ')
         drone.path_index += 1
 
@@ -137,4 +143,6 @@ class Simulation:
         print("\n", end="")
         self.num_turns += 1
         finished = self._all_drones_found_path()
+        if finished:
+            print(f"Turns: {self.num_turns}\n")
         return finished

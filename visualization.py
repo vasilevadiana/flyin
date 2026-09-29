@@ -20,7 +20,6 @@ class Visualizer():
         self.maps_names: list[str] = maps_names
         self.map: Map = None
         self.simulate_drones = False
-        self.turn = 0
         self.clock = pg.time.Clock()
 
     def _get_zone_occupancy(self, zone_name: str) -> int:
@@ -132,10 +131,8 @@ class Visualizer():
             return False
         finished = self.simulation.step()
         self.clock.tick(1)
-        self.turn += 1
         if finished:
             self.simulate_drones = False
-            print(f"Turns: {self.turn}\n")
         return finished
 
     def start(self) -> None:
@@ -168,11 +165,8 @@ class Visualizer():
         self.drone_image = resized_drone_img
 
         def run_simulation() -> None:
-            simulation = Simulation(self.map)
-            self.simulation = simulation
-            self.drones = simulation.drones
+            self.simulation = Simulation(self.map)
             self.simulate_drones = True
-            self.turn = 0
 
         button_dropdown = Dropdown(
                             screen,
@@ -192,7 +186,6 @@ class Visualizer():
             conf = Config(button_dropdown.getSelected())
             self.map = conf.map
             self.simulation = Simulation(self.map)
-            self.drones = self.simulation.drones
             self.simulate_drones = False
             self.normalized_coordinates = self._normalize_zone_coord(conf.map)
             self.surface.fill(screen_color)
