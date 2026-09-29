@@ -165,8 +165,11 @@ class Visualizer():
         self.drone_image = resized_drone_img
 
         def run_simulation() -> None:
-            self.simulation = Simulation(self.map)
-            self.simulate_drones = True
+            try:
+                self.simulation = Simulation(self.map)
+                self.simulate_drones = True
+            except:
+                pass
 
         button_dropdown = Dropdown(
                             screen,
@@ -183,16 +186,19 @@ class Visualizer():
                         )
 
         def change_map() -> None:
-            conf = Config(button_dropdown.getSelected())
-            self.map = conf.map
-            self.simulation = Simulation(self.map)
-            self.simulate_drones = False
-            self.normalized_coordinates = self._normalize_zone_coord(conf.map)
-            self.surface.fill(screen_color)
-            self._draw_connections(connection_color)
-            self._draw_zones()
-            # draw drone on start zone
-            self._draw_drone_on_given_zone(self.map.start_hub.name)
+            try: 
+                conf = Config(button_dropdown.getSelected())
+                self.map = conf.map
+                self.simulation = Simulation(self.map)
+                self.simulate_drones = False
+                self.normalized_coordinates = self._normalize_zone_coord(conf.map)
+                self.surface.fill(screen_color)
+                self._draw_connections(connection_color)
+                self._draw_zones()
+                # draw drone on start zone
+                self._draw_drone_on_given_zone(self.map.start_hub.name)
+            except:
+                pass
 
         button_choose_map = Button(
             screen,
