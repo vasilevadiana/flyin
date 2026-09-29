@@ -111,7 +111,7 @@ class Visualizer():
 
             mid_x = (zone1_surf_coord[0] + zone2_surf_coord[0]) / 2
             mid_y = (zone1_surf_coord[1] + zone2_surf_coord[1]) / 2
-            label = pg.font.SysFont('helvetica', 12).render(
+            label = pg.font.SysFont('notosans', 12).render(
                 self._get_connection_capacity_label(conn),
                 True,
                 'Grey'
@@ -140,7 +140,10 @@ class Visualizer():
 
     def start(self) -> None:
         pg.init()
-        self.font = pg.font.SysFont('helvetica', 15)
+        self.font = pg.font.SysFont('notosans', 15)
+        sans_alias = pg.sysfont.Sysalias.get('sans')
+        if sans_alias:
+            pg.sysfont.Sysalias['sansserif'] = sans_alias
         lightblue = (91, 152, 206)
         blue = (30, 100, 150)
         lightgreen = (63, 129, 94)
@@ -188,11 +191,13 @@ class Visualizer():
         def change_map() -> None:
             conf = Config(button_dropdown.getSelected())
             self.map = conf.map
+            self.simulation = Simulation(self.map)
+            self.drones = self.simulation.drones
+            self.simulate_drones = False
             self.normalized_coordinates = self._normalize_zone_coord(conf.map)
             self.surface.fill(screen_color)
             self._draw_connections(connection_color)
             self._draw_zones()
-            self._simulate_drones = False
             # draw drone on start zone
             self._draw_drone_on_given_zone(self.map.start_hub.name)
 
