@@ -54,14 +54,14 @@ class Config:
 
     def _get_zone_metadata(self, line: str) ->\
             tuple[str | None, ZoneType, int | None]:
-        data = line.split(" ")
+        data = line.strip('[').strip(']').split(" ")
         color: str | None = None
         type_: ZoneType = ZoneType.normal
         max_drones: int | None = None
         for item in data:
             if item.startswith("color="):
                 color = item.split("=")[1]
-            elif item.startswith("type="):
+            elif item.startswith("zone="):
                 type_value = item.split("=")[1]
                 try:
                     type_ = ZoneType(type_value)

@@ -20,7 +20,6 @@ class Visualizer():
         self.maps_names: list[str] = maps_names
         self.map: Map = None
         self.simulate_drones = False
-        self.turn = 0
         self.clock = pg.time.Clock()
 
     def _get_zone_occupancy(self, zone_name: str) -> int:
@@ -111,7 +110,7 @@ class Visualizer():
 
             mid_x = (zone1_surf_coord[0] + zone2_surf_coord[0]) / 2
             mid_y = (zone1_surf_coord[1] + zone2_surf_coord[1]) / 2
-            label = pg.font.SysFont('helvetica', 12).render(
+            label = pg.font.SysFont('notosans', 12).render(
                 self._get_connection_capacity_label(conn),
                 True,
                 'Grey'
@@ -132,15 +131,16 @@ class Visualizer():
             return False
         finished = self.simulation.step()
         self.clock.tick(1)
-        self.turn += 1
         if finished:
             self.simulate_drones = False
-            print(f"Turns: {self.turn}\n")
         return finished
 
     def start(self) -> None:
         pg.init()
-        self.font = pg.font.SysFont('helvetica', 15)
+        self.font = pg.font.SysFont('notosans', 15)
+        sans_alias = pg.sysfont.Sysalias.get('sans')
+        if sans_alias:
+            pg.sysfont.Sysalias['sansserif'] = sans_alias
         lightblue = (91, 152, 206)
         blue = (30, 100, 150)
         lightgreen = (63, 129, 94)
@@ -165,11 +165,8 @@ class Visualizer():
         self.drone_image = resized_drone_img
 
         def run_simulation() -> None:
-            simulation = Simulation(self.map)
-            self.simulation = simulation
-            self.drones = simulation.drones
+            self.simulation = Simulation(self.map)
             self.simulate_drones = True
-            self.turn = 0
 
         button_dropdown = Dropdown(
                             screen,
@@ -188,15 +185,16 @@ class Visualizer():
         def change_map() -> None:
             conf = Config(button_dropdown.getSelected())
             self.map = conf.map
+            self.simulation = Simulation(self.map)
+            self.simulate_drones = False
             self.normalized_coordinates = self._normalize_zone_coord(conf.map)
             self.surface.fill(screen_color)
             self._draw_connections(connection_color)
             self._draw_zones()
-            self._simulate_drones = False
             # draw drone on start zone
             self._draw_drone_on_given_zone(self.map.start_hub.name)
 
-        Button(
+        button_choose_map = Button(
             screen,
             220, 10,
             120, 30,
@@ -207,8 +205,9 @@ class Visualizer():
             pressedColour=lightblue,
             onClick=change_map
         )
+        button_choose_map
 
-        Button(
+        button_run_simulation = Button(
             screen,
             350, 10,
             120, 30,
@@ -219,14 +218,18 @@ class Visualizer():
             pressedColour=lightgreen,
             onClick=run_simulation
         )
+        button_run_simulation
 
         running = True
         while running:
             events = pg.event.get()
             for event in events:
                 if event.type == pg.QUIT:
-                    pg.quit()
                     running = False
+                    break
+
+            if not running:
+                break
 
             screen.fill(screen_color)
 
@@ -245,3 +248,5 @@ class Visualizer():
             pw.update(events)
             screen.blit(self.surface, surface_pos)
             pg.display.update()
+
+        pg.quit()
