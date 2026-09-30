@@ -86,9 +86,9 @@ class Config:
         line = line.strip()
         parts = line.split(": ")[1].split('[')[0].strip().split(" ")
         if len(parts) != 3:
-            raise ValueError(f"Error parsing zone line {repr(line)}. "
+            raise ValueError(f"Incorrect xone defenition {repr(line)}. "
                         "Zone definition format should be: "
-                        "'start_hub|end_hub|hub: <name> <x> <y> [metadata]'."
+                        "'start_hub|end_hub|hub: <name> <x> <y> [metadata]'. "
                         "Hub name should not contain spaces or dashes.")
         name = parts[0].strip()
         x = int(parts[1].strip())
@@ -242,6 +242,12 @@ class Config:
             raise ValueError("end_hub parameter is missing")
         if not connections:
             raise ValueError("No connections defined")
+        if start_hub.max_drones < nb_drones:
+            raise ValueError("Start hub max_drones should "
+                             "not be less than nb_drones")
+        if end_hub.max_drones < nb_drones:
+            raise ValueError("End hub max_drones should "
+                             "not be less than nb_drones")
         # TODO all hubs connected
         return Map(nb_drones=nb_drones,
                    start_hub=start_hub,

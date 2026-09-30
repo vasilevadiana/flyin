@@ -3,7 +3,7 @@
 import pygame as pg
 import pygame_widgets as pw
 from typing import Any
-from engine import Zone
+from engine import Zone, Graph
 from pygame_widgets.button import Button
 from pygame_widgets.dropdown import Dropdown
 try:
@@ -19,6 +19,7 @@ class Visualizer():
     def __init__(self, maps_names: list[str]):
         self.maps_names: list[str] = maps_names
         self.map: Map = None
+        self.graph: Graph = None
         self.simulate_drones = False
         self.clock = pg.time.Clock()
 
@@ -168,8 +169,17 @@ class Visualizer():
             try:
                 self.simulation = Simulation(self.map)
                 self.simulate_drones = True
-            except:
-                pass
+                path = self.simulation.pathfinder.find_shortest_path(
+                    self.map.start_hub,
+                    self.map.end_hub,
+                    self.graph,
+                    {},
+                    {})
+                if path is None:
+                    print("No path found from start hub to end hub")
+                    self.simulate_drones = False
+            except Exception as e:
+                print(e)
 
         button_dropdown = Dropdown(
                             screen,
@@ -189,6 +199,7 @@ class Visualizer():
             try: 
                 conf = Config(button_dropdown.getSelected())
                 self.map = conf.map
+                self.graph = Graph(self.map)
                 self.simulation = Simulation(self.map)
                 self.simulate_drones = False
                 self.normalized_coordinates = self._normalize_zone_coord(conf.map)
@@ -197,8 +208,8 @@ class Visualizer():
                 self._draw_zones()
                 # draw drone on start zone
                 self._draw_drone_on_given_zone(self.map.start_hub.name)
-            except:
-                pass
+            except Exception as e:
+                print(e)
 
         button_choose_map = Button(
             screen,
