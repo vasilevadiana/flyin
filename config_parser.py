@@ -52,75 +52,102 @@ class Config:
         except Exception as e:
             raise ValueError(f"Error parsing the map file: {e}")
 
-    def _get_zone_metadata(self, line: str) ->\
+    def _get_zone_metadata(self, metadata: str, line: str) ->\
             tuple[str | None, ZoneType, int | None]:
-        data = line.strip('[').strip(']').split(" ")
+        data = metadata.strip('[').strip(']').split(" ")
         color: str | None = None
         type_: ZoneType = ZoneType.normal
         max_drones: int | None = None
         for item in data:
+            if not item:
+                continue
             if item.startswith("color="):
-                color = item.split("=")[1]
+                color = item.split("=", 1)[1]
+                if color == "":
+                    raise ValueError("Invalid color definition in line '{line}'")
             elif item.startswith("zone="):
-                type_value = item.split("=")[1]
+                type_value = item.split("=", 1)[1]
                 try:
                     type_ = ZoneType(type_value)
                 except ValueError:
-                    type_ = ZoneType.normal
+                    raise ValueError("Invalid zone type definition in line '{line}'")
             elif item.startswith("max_drones="):
-                max_drones = int(item.split("=")[1])
+                raw_value = item.split("=", 1)[1]
+                try:
+                    max_drones = int(raw_value)
+                except ValueError as exc:
+                    raise ValueError(f"Invalid max_drones value '{raw_value}' "
+                                     f"in line: {repr(line)}.")
+            else:
+                raise ValueError(f"Unrecognized metadata: '{item}' "
+                                 f"in line: {repr(line)}.")
         return color, type_, max_drones
 
-    def _get_connection_metadata(self, line: str) -> int:
-        if isinstance(line, list):
-            data = line
+    def _get_connection_metadata(self, metadata: str, line: str) -> int:
+        if isinstance(metadata, list):
+            data = metadata
         else:
-            data = line.strip().strip('[').strip(']').split(" ")
+            data = metadata.strip().strip('[').strip(']').split(" ")
         max_capacity = 1
         for item in data:
+            if not item:
+                continue
             if isinstance(item, str) and item.startswith("max_link_capacity="):
-                max_capacity = int(item.split("=")[1])
+                raw_value = item.split("=", 1)[1]
+                try:
+                    max_capacity = int(raw_value)
+                except ValueError as exc:
+                    raise ValueError("Invalid max_link_capacity value"
+                                     f" '{raw_value}' in line {repr(line)}")
         return max_capacity
 
     def _parse_zone(self, line: str, default_max_drones: int = 1) -> Zone:
         line = line.strip()
-        parts = line.split(": ")[1].split('[')[0].strip().split(" ")
+        parts = line.split(": ", 1)[1].split('[')[0].strip().split(" ")
         if len(parts) != 3:
-            raise ValueError(f"Incorrect xone defenition {repr(line)}. "
+            raise ValueError(f"Incorrect xone defenition '{repr(line)}'. "
                         "Zone definition format should be: "
                         "'start_hub|end_hub|hub: <name> <x> <y> [metadata]'. "
                         "Hub name should not contain spaces or dashes.")
         name = parts[0].strip()
-        x = int(parts[1].strip())
-        y = int(parts[2].strip())
+        try:
+            x = int(parts[1].strip())
+            y = int(parts[2].strip())
+        except ValueError as exc:
+            raise ValueError("Zone coordinates must be integers"
+                             f" in line {repr(line)}")
         color: str | None = None
         type_: ZoneType = ZoneType.normal
         max_drones = default_max_drones
         match = re.search(r"\[(.*?)\]", line)
         if match:
             metadata = match.group(1)
-            color, type_, max_drones_parsed = self._get_zone_metadata(metadata)
+            color, type_, max_drones_parsed = self._get_zone_metadata(metadata, line)
             max_drones = max_drones_parsed \
                 if max_drones_parsed is not None else max_drones
-        return Zone(name=name,
-                    x=x,
-                    y=y,
-                    color=color or "gray",
-                    type=type_,
-                    max_drones=max_drones)
+        try:
+            zone = Zone(name=name,
+                        x=x,
+                        y=y,
+                        color=color or "gray",
+                        type=type_,
+                        max_drones=max_drones)
+        except Exception as e:
+            raise ValueError(f"Line {line}: invalid zone: {e.errors()[0]['msg']}")
+        return zone
 
     def _parse_connection(self, line: str, zones: list[Zone]) -> Connection:
         line = line.strip()
         match = re.match(r"^connection:\s*(\S+)-(\S+)(?:\s*\[(.*?)\])?\s*$",
                          line)
         if not match:
-            raise ValueError(f"Error parsing connection line {repr(line)}: "
+            raise ValueError(f"Error parsing connection line '{repr(line)}': "
                              "parameter missing or invalid format.")
 
         zone1_name = match.group(1).strip()
         zone2_name = match.group(2).strip()
         metadata = match.group(3) or ""
-        max_capacity = self._get_connection_metadata(metadata)\
+        max_capacity = self._get_connection_metadata(metadata, line)\
             if metadata else 1
 
         zone1 = None
@@ -135,9 +162,13 @@ class Config:
             raise ValueError("Connection references unknown "
                              f"zones '{zone1_name}' and '{zone2_name}'")
 
-        return Connection(zone1=zone1,
-                          zone2=zone2,
-                          max_link_capacity=max_capacity)
+        try:
+            conn = Connection(zone1=zone1,
+                            zone2=zone2,
+                            max_link_capacity=max_capacity)
+        except Exception as e:
+            raise ValueError(f"Line {line}: invalid connection definition: {e.errors()[0]['msg']}")
+        return conn
 
     def parse_config(self, path: str | PathLike[str]) -> Map:
         try:
