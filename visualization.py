@@ -166,20 +166,21 @@ class Visualizer():
         self.drone_image = resized_drone_img
 
         def run_simulation() -> None:
-            try:
-                self.simulation = Simulation(self.map)
-                self.simulate_drones = True
-                path = self.simulation.pathfinder.find_shortest_path(
-                    self.map.start_hub,
-                    self.map.end_hub,
-                    self.graph,
-                    {},
-                    {})
-                if path is None:
-                    print("No path found from start hub to end hub")
-                    self.simulate_drones = False
-            except Exception as e:
-                print(e)
+            if self.map is not None:
+                try:
+                    self.simulation = Simulation(self.map)
+                    self.simulate_drones = True
+                    path = self.simulation.pathfinder.find_shortest_path(
+                        self.map.start_hub,
+                        self.map.end_hub,
+                        self.graph,
+                        {},
+                        {})
+                    if path is None:
+                        print("No path found from start hub to end hub")
+                        self.simulate_drones = False
+                except Exception as e:
+                    print(e)
 
         button_dropdown = Dropdown(
                             screen,
@@ -196,20 +197,22 @@ class Visualizer():
                         )
 
         def change_map() -> None:
-            try: 
-                conf = Config(button_dropdown.getSelected())
-                self.map = conf.map
-                self.graph = Graph(self.map)
-                self.simulation = Simulation(self.map)
-                self.simulate_drones = False
-                self.normalized_coordinates = self._normalize_zone_coord(conf.map)
-                self.surface.fill(screen_color)
-                self._draw_connections(connection_color)
-                self._draw_zones()
-                # draw drone on start zone
-                self._draw_drone_on_given_zone(self.map.start_hub.name)
-            except Exception as e:
-                print(e)
+            selected_map = button_dropdown.getSelected()
+            if selected_map is not None:
+                try:
+                    conf = Config(selected_map)
+                    self.map = conf.map
+                    self.graph = Graph(self.map)
+                    self.simulation = Simulation(self.map)
+                    self.simulate_drones = False
+                    self.normalized_coordinates = self._normalize_zone_coord(conf.map)
+                    self.surface.fill(screen_color)
+                    self._draw_connections(connection_color)
+                    self._draw_zones()
+                    # draw drone on start zone
+                    self._draw_drone_on_given_zone(self.map.start_hub.name)
+                except Exception as e:
+                    print(e)
 
         button_choose_map = Button(
             screen,

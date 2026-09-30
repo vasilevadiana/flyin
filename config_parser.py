@@ -64,13 +64,13 @@ class Config:
             if item.startswith("color="):
                 color = item.split("=", 1)[1]
                 if color == "":
-                    raise ValueError("Invalid color definition in line '{line}'")
+                    raise ValueError(f"Invalid color definition in line '{line}'")
             elif item.startswith("zone="):
                 type_value = item.split("=", 1)[1]
                 try:
                     type_ = ZoneType(type_value)
                 except ValueError:
-                    raise ValueError("Invalid zone type definition in line '{line}'")
+                    raise ValueError(f"Invalid zone type definition in line '{line}'")
             elif item.startswith("max_drones="):
                 raw_value = item.split("=", 1)[1]
                 try:
@@ -105,7 +105,7 @@ class Config:
         line = line.strip()
         parts = line.split(": ", 1)[1].split('[')[0].strip().split(" ")
         if len(parts) != 3:
-            raise ValueError(f"Incorrect xone defenition '{repr(line)}'. "
+            raise ValueError(f"Incorrect zone defenition '{repr(line)}'. "
                         "Zone definition format should be: "
                         "'start_hub|end_hub|hub: <name> <x> <y> [metadata]'. "
                         "Hub name should not contain spaces or dashes.")
