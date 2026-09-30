@@ -86,10 +86,10 @@ class Config:
         line = line.strip()
         parts = line.split(": ")[1].split('[')[0].strip().split(" ")
         if len(parts) != 3:
-            raise ValueError(f"Error parsing zone line {repr(line)}. \
-                        Zone definition format should be: \
-                        'start_hub|end_hub|hub: <name> <x> <y> [metadata]'.\
-                        Hub name should not contain spaces or dashes.")
+            raise ValueError(f"Error parsing zone line {repr(line)}. "
+                        "Zone definition format should be: "
+                        "'start_hub|end_hub|hub: <name> <x> <y> [metadata]'."
+                        "Hub name should not contain spaces or dashes.")
         name = parts[0].strip()
         x = int(parts[1].strip())
         y = int(parts[2].strip())
@@ -114,8 +114,8 @@ class Config:
         match = re.match(r"^connection:\s*(\S+)-(\S+)(?:\s*\[(.*?)\])?\s*$",
                          line)
         if not match:
-            raise ValueError(f"Error parsing connection line {repr(line)}: \
-                             parameter missing or invalid format.")
+            raise ValueError(f"Error parsing connection line {repr(line)}: "
+                             "parameter missing or invalid format.")
 
         zone1_name = match.group(1).strip()
         zone2_name = match.group(2).strip()
@@ -127,13 +127,13 @@ class Config:
         zone2 = None
         for zone in zones:
             if zone.name == zone1_name:
-                zone1 = zone.copy()
+                zone1 = zone.model_copy()
             if zone.name == zone2_name:
-                zone2 = zone.copy()
+                zone2 = zone.model_copy()
 
         if zone1 is None or zone2 is None:
-            raise ValueError(f"Connection references unknown \
-                             zones '{zone1_name}' and '{zone2_name}'")
+            raise ValueError("Connection references unknown "
+                             f"zones '{zone1_name}' and '{zone2_name}'")
 
         return Connection(zone1=zone1,
                           zone2=zone2,
@@ -146,7 +146,7 @@ class Config:
         except Exception as e:
             raise ValueError(f"Error reading the map file: {e}")
 
-        nb_drones: int = 0
+        nb_drones: int = None
         start_hub: Zone | None = None
         end_hub: Zone | None = None
         zones: list[Zone] = []
@@ -170,24 +170,24 @@ class Config:
             elif parsing_state == "hubs":
                 if line.startswith("connection:"):
                     if not fl_start_zone_parsed:
-                        raise ValueError("No 'start_hub' declared \
-                                         or declared after connection")
+                        raise ValueError("No 'start_hub' declared "
+                                         "or declared after connection")
                     elif not fl_end_zone_parsed:
-                        raise ValueError("No 'end_hub' declared \
-                                         or declared after connection")
+                        raise ValueError("No 'end_hub' declared "
+                                         "or declared after connection")
                     connection = self._parse_connection(line, all_zones)
                     if connection.zone1.name == connection.zone2.name:
-                        raise ValueError(f"Connection cannot connect the \
-                                         same zone '{connection.zone1.name}'")
+                        raise ValueError("Connection cannot connect the "
+                                         f"same zone '{connection.zone1.name}'")
                     elif any(existing.zone1.name == connection.zone1.name
                              and existing.zone2.name == connection.zone2.name
                              or existing.zone1.name == connection.zone2.name
                              and existing.zone2.name == connection.zone1.name
                              for existing in connections):
-                        raise ValueError(f"Connection between \
-                                         '{connection.zone1.name}'\
-                                         and '{connection.zone2.name}'\
-                                         already exists")
+                        raise ValueError("Connection between "
+                                         f"'{connection.zone1.name}'"
+                                         f"and '{connection.zone2.name}'"
+                                         "already exists")
                     else:
                         connections.append(connection)
                     parsing_state = "connections"
@@ -202,8 +202,8 @@ class Config:
                 elif line.startswith("hub:"):
                     zone = self._parse_zone(line)
                     if zone.name in [z.name for z in all_zones]:
-                        raise ValueError(f"Zone name '{zone.name}' \
-                                         must be unique")
+                        raise ValueError(f"Zone name '{zone.name}' "
+                                         "must be unique")
                     zones.append(zone)
                     all_zones.append(zone)
                 else:
@@ -213,24 +213,24 @@ class Config:
                 if line.startswith("connection:"):
                     connection = self._parse_connection(line, all_zones)
                     if connection.zone1.name == connection.zone2.name:
-                        raise ValueError(f"Connection cannot connect the \
-                                         same zone '{connection.zone1.name}'")
+                        raise ValueError("Connection cannot connect the "
+                                         f"same zone '{connection.zone1.name}'")
                     elif any(existing.zone1.name == connection.zone1.name
                              and existing.zone2.name == connection.zone2.name
                              or existing.zone1.name == connection.zone2.name
                              and existing.zone2.name == connection.zone1.name
                              for existing in connections):
-                        raise ValueError(f"Connection between \
-                                         '{connection.zone1.name}' \
-                                         and '{connection.zone2.name}' \
-                                         already exists")
+                        raise ValueError("Connection between "
+                                         f"'{connection.zone1.name}' "
+                                         f"and '{connection.zone2.name}' "
+                                         "already exists")
                     else:
                         connections.append(connection)
                 elif line.startswith("hub:") \
                         or line.startswith("start_hub:")\
                         or line.startswith("end_hub:"):
-                    raise ValueError(f"All hubs should be declared \
-                                     befor connections: {repr(line)}")
+                    raise ValueError(f"All hubs should be declared "
+                                     "befor connections: {repr(line)}")
                 else:
                     raise ValueError(f"Unknown line type: {repr(line)}")
 
