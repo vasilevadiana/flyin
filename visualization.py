@@ -3,7 +3,7 @@
 import pygame as pg
 import pygame_widgets as pw
 from typing import Any
-from engine import Zone, Graph
+from engine import Zone, Graph, Graph
 from pygame_widgets.button import Button
 from pygame_widgets.dropdown import Dropdown
 try:
@@ -19,6 +19,7 @@ class Visualizer():
     def __init__(self, maps_names: list[str]):
         self.maps_names: list[str] = maps_names
         self.map: Map = None
+        self.graph: Graph = None
         self.graph: Graph = None
         self.simulate_drones = False
         self.clock = pg.time.Clock()
@@ -166,21 +167,21 @@ class Visualizer():
         self.drone_image = resized_drone_img
 
         def run_simulation() -> None:
-            try:
-                self.simulation = Simulation(self.map)
-                self.simulate_drones = True
-                path = self.simulation.pathfinder.find_shortest_path(
-                    self.map.start_hub,
-                    self.map.end_hub,
-                    self.graph,
-                    {},
-                    {})
-                if path is None:
-                    print(f"No path found from {self.map.start_hub.name} "
-                            f"to {self.map.end_hub.name}.")
-                    self.simulate_drones = False
-            except:
-                pass
+            if self.map is not None:
+                try:
+                    self.simulation = Simulation(self.map)
+                    self.simulate_drones = True
+                    path = self.simulation.pathfinder.find_shortest_path(
+                        self.map.start_hub,
+                        self.map.end_hub,
+                        self.graph,
+                        {},
+                        {})
+                    if path is None:
+                        print("No path found from start hub to end hub")
+                        self.simulate_drones = False
+                except Exception as e:
+                    print(e)
 
         button_dropdown = Dropdown(
                             screen,
@@ -197,20 +198,22 @@ class Visualizer():
                         )
 
         def change_map() -> None:
-            try: 
-                conf = Config(button_dropdown.getSelected())
-                self.map = conf.map
-                self.graph = Graph(self.map)
-                self.simulation = Simulation(self.map)
-                self.simulate_drones = False
-                self.normalized_coordinates = self._normalize_zone_coord(conf.map)
-                self.surface.fill(screen_color)
-                self._draw_connections(connection_color)
-                self._draw_zones()
-                # draw drone on start zone
-                self._draw_drone_on_given_zone(self.map.start_hub.name)
-            except:
-                pass
+            selected_map = button_dropdown.getSelected()
+            if selected_map is not None:
+                try:
+                    conf = Config(selected_map)
+                    self.map = conf.map
+                    self.graph = Graph(self.map)
+                    self.simulation = Simulation(self.map)
+                    self.simulate_drones = False
+                    self.normalized_coordinates = self._normalize_zone_coord(conf.map)
+                    self.surface.fill(screen_color)
+                    self._draw_connections(connection_color)
+                    self._draw_zones()
+                    # draw drone on start zone
+                    self._draw_drone_on_given_zone(self.map.start_hub.name)
+                except Exception as e:
+                    print(e)
 
         button_choose_map = Button(
             screen,

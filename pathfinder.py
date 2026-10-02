@@ -28,14 +28,14 @@ class Pathfinder:
             return 1000000
         return (occupancy + 1) * 10
 
-    def _get_conn_occup_cost(self,
-                             source_name: str,
-                             destination_name: str,
-                             connection_usage:
-                             dict[frozenset[str], int]) -> int:
-        """Return an additional cost based on connection usage."""
-        connection_key = frozenset({source_name, destination_name})
-        return connection_usage.get(connection_key, 0) * 5
+    # def _get_conn_occup_cost(self,
+    #                          source_name: str,
+    #                          destination_name: str,
+    #                          connection_usage:
+    #                          dict[frozenset[str], int]) -> int:
+    #     """Return an additional cost based on connection usage."""
+    #     connection_key = frozenset({source_name, destination_name})
+    #     return connection_usage.get(connection_key, 0) * 5
 
     def find_shortest_path(self,
                            start: Zone,
@@ -67,16 +67,16 @@ class Pathfinder:
                 if zone_occupation >= 1000000:
                     continue
 
-                conn_occup_cost = self._get_conn_occup_cost(current_name,
-                                                            neighbor.name,
-                                                            connection_usage)
+                # conn_occup_cost = self._get_conn_occup_cost(current_name,
+                #                                             neighbor.name,
+                #                                             connection_usage)
 
                 movement_cost = self._get_movement_cost(neighbor)
                 new_distance = (
                     current_distance
                     + movement_cost
                     + zone_occupation
-                    + conn_occup_cost
+                    # + conn_occup_cost
                 )
                 old_distance = distances.get(neighbor.name, float("inf"))
 
