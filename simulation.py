@@ -51,7 +51,8 @@ class Simulation:
                    drone: Drone,
                    zone_occupancy: Optional[dict[str, int]] = None,
                    connection_usage:
-                   Optional[dict[frozenset[str], int]] = None) -> bool:
+                   Optional[dict[frozenset[str], int]] = None,
+                   reserved_moves: Optional[dict[int, frozenset[str]]] = None) -> bool:
         """Move the drone to the next zone when
         the target zone and link still have capacity."""
         if drone.current_zone == self.map.end_hub or not drone.path:
@@ -76,22 +77,31 @@ class Simulation:
             connection_usage = defaultdict(int)
 
         current_occupancy = zone_occupancy.get(next_zone.name, 0)
-        if current_occupancy + 1 > next_zone.max_drones:
+        # If this drone reserved the target during planning, adjust the
+        # occupancy check so the reservation itself doesn't block the move.
+        if reserved_moves and reserved_moves.get(drone.id) and next_zone.name in reserved_moves.get(drone.id):
+            current_occupancy_for_check = max(0, current_occupancy - 1)
+        else:
+            current_occupancy_for_check = current_occupancy
+
+        if current_occupancy_for_check + 1 > next_zone.max_drones:
             return False
 
         connection_key = frozenset({drone.current_zone.name, next_zone.name})
         current_link_usage = connection_usage.get(connection_key, 0)
+        # Adjust link usage check for this drone's reservation if present.
+        if reserved_moves and reserved_moves.get(drone.id) and connection_key == reserved_moves.get(drone.id):
+            current_link_usage_for_check = max(0, current_link_usage - 1)
+        else:
+            current_link_usage_for_check = current_link_usage
         link_capacity = self._get_connection_capacity(drone.current_zone.name,
                                                       next_zone.name)
-        if current_link_usage + 1 > link_capacity:
+        if current_link_usage_for_check + 1 > link_capacity:
             return False
 
         drone.previous_zone = drone.current_zone
         drone.current_zone = next_zone
-        if drone.current_zone is not None and drone.current_zone.type == ZoneType.restricted:
-            self.num_turns += 2
-        else:
-            self.num_turns += 1
+        # Turn counting is handled per simulation step, not per move.
         print(f"D{drone.id}-{drone.current_zone.name}", end=' ')
         drone.path_index += 1
 
@@ -99,8 +109,8 @@ class Simulation:
             0,
             zone_occupancy.get(drone.previous_zone.name, 0) - 1,
         )
-        zone_occupancy[next_zone.name] = current_occupancy + 1
-        connection_usage[connection_key] = current_link_usage + 1
+        zone_occupancy[next_zone.name] = current_occupancy_for_check + 1
+        connection_usage[connection_key] = current_link_usage_for_check + 1
         return True
 
     def step(self) -> bool:
@@ -116,6 +126,7 @@ class Simulation:
         connection_usage: dict[frozenset[str], int] = defaultdict(int)
 
         planned_moves: list[tuple[Drone, Path]] = []
+        reserved_moves: dict[int, frozenset[str]] = {}
         for drone in sorted(self.drones, key=lambda item: item.id):
             if drone.current_zone == self.map.end_hub:
                 continue
@@ -129,6 +140,37 @@ class Simulation:
             if path is None:
                 continue
 
+            # Reserve the next step so later drones plan with updated occupancy.
+            next_index = 1 if len(path.zones) > 1 else 0
+            if next_index == 0:
+                # nowhere to move
+                continue
+            next_zone = path.zones[next_index]
+
+            # check zone capacity reservation
+            current_occupancy = zone_occupancy.get(next_zone.name, 0)
+            if current_occupancy + 1 > next_zone.max_drones:
+                # cannot reserve this move
+                continue
+
+            # check connection capacity reservation
+            connection_key = frozenset({drone.current_zone.name, next_zone.name})
+            current_link_usage = connection_usage.get(connection_key, 0)
+            link_capacity = self._get_connection_capacity(drone.current_zone.name,
+                                                          next_zone.name)
+            if current_link_usage + 1 > link_capacity:
+                continue
+
+            # reserve occupancy and link for this planned move
+            zone_occupancy[drone.current_zone.name] = max(
+                0, zone_occupancy.get(drone.current_zone.name, 0) - 1
+            )
+            # record the reservation so the mover can be allowed into the
+            # target when the occupancy check runs later.
+            reserved_moves[drone.id] = connection_key
+            zone_occupancy[next_zone.name] = current_occupancy + 1
+            connection_usage[connection_key] = current_link_usage + 1
+
             drone.path = path
             drone.path_index = 0
             planned_moves.append((drone, path))
@@ -136,8 +178,11 @@ class Simulation:
         for drone, _ in planned_moves:
             self.move_drone(drone,
                             zone_occupancy=zone_occupancy,
-                            connection_usage=connection_usage)
+                            connection_usage=connection_usage,
+                            reserved_moves=reserved_moves)
 
+        # Count this simulation step as a single turn.
+        self.num_turns += 1
         print("\n", end="")
         finished = self._all_drones_found_path()
         if finished:
