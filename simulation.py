@@ -142,19 +142,25 @@ class Simulation:
         extra = self._plan_moves(rejected, projected, True)
         approved = self._resolve_moves({**approved, **extra}, zone_occupancy)
 
+        is_going_through_restricted_zone = 0
         moves = []
         for drone_id in sorted(approved):
             drone, path, next_zone = approved[drone_id]
             drone.previous_zone = drone.current_zone
             drone.current_zone = next_zone
+            if next_zone.type == ZoneType.restricted:
+                is_going_through_restricted_zone += 1
             drone.path = path
             drone.path_index = 1
             moves.append(f"D{drone.id}-{next_zone.name}")
 
-        self.num_turns += 1
+        if is_going_through_restricted_zone == 1:
+            self.num_turns += 2
+        else:
+            self.num_turns += 1
         print(" ".join(moves))
 
         finished = self._all_drones_found_path()
-        # if finished:
-        #     print(f"Turns: {self.num_turns}\n") #TODO: make it appear
+        if finished:
+            print(f"Turns: {self.num_turns}\n") #TODO: make it appear
         return finished
