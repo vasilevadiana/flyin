@@ -1,7 +1,7 @@
 from collections import defaultdict
-from typing import Optional
+from typing import Any
 from config_parser import Map, ZoneType
-from engine import Graph, Drone, Path
+from engine import Graph, Drone
 from pathfinder import Pathfinder
 
 
@@ -47,144 +47,114 @@ class Simulation:
         return sum(1 for drone in self.drones
                    if drone.current_zone.name == zone_name)
 
-    def move_drone(self,
-                   drone: Drone,
-                   zone_occupancy: Optional[dict[str, int]] = None,
-                   connection_usage:
-                   Optional[dict[frozenset[str], int]] = None,
-                   reserved_moves: Optional[dict[int, frozenset[str]]] = None) -> bool:
-        """Move the drone to the next zone when
-        the target zone and link still have capacity."""
-        if drone.current_zone == self.map.end_hub or not drone.path:
-            return False
-
-        next_index = drone.path_index + 1
-        if next_index >= len(drone.path.zones):
-            return False
-
-        next_zone = drone.path.zones[next_index]
-        if next_zone.type == ZoneType.blocked:
-            return False
-
-        if zone_occupancy is None:
-            zone_occupancy = {
-                zone_name: self._count_zone_occupancy(zone_name)
-                for zone_name in
-                {z.name for z in
-                 [*self.map.zones, self.map.start_hub, self.map.end_hub]}
-            }
-        if connection_usage is None:
-            connection_usage = defaultdict(int)
-
-        current_occupancy = zone_occupancy.get(next_zone.name, 0)
-        # If this drone reserved the target during planning, adjust the
-        # occupancy check so the reservation itself doesn't block the move.
-        if reserved_moves and reserved_moves.get(drone.id) and next_zone.name in reserved_moves.get(drone.id):
-            current_occupancy_for_check = max(0, current_occupancy - 1)
-        else:
-            current_occupancy_for_check = current_occupancy
-
-        if current_occupancy_for_check + 1 > next_zone.max_drones:
-            return False
-
-        connection_key = frozenset({drone.current_zone.name, next_zone.name})
-        current_link_usage = connection_usage.get(connection_key, 0)
-        # Adjust link usage check for this drone's reservation if present.
-        if reserved_moves and reserved_moves.get(drone.id) and connection_key == reserved_moves.get(drone.id):
-            current_link_usage_for_check = max(0, current_link_usage - 1)
-        else:
-            current_link_usage_for_check = current_link_usage
-        link_capacity = self._get_connection_capacity(drone.current_zone.name,
-                                                      next_zone.name)
-        if current_link_usage_for_check + 1 > link_capacity:
-            return False
-
-        drone.previous_zone = drone.current_zone
-        drone.current_zone = next_zone
-        # Turn counting is handled per simulation step, not per move.
-        print(f"D{drone.id}-{drone.current_zone.name}", end=' ')
-        drone.path_index += 1
-
-        zone_occupancy[drone.previous_zone.name] = max(
-            0,
-            zone_occupancy.get(drone.previous_zone.name, 0) - 1,
-        )
-        zone_occupancy[next_zone.name] = current_occupancy_for_check + 1
-        connection_usage[connection_key] = current_link_usage_for_check + 1
-        return True
-
-    def step(self) -> bool:
-        """Simulation by one turn. Returns True if all drones
-        have reached the end hub after this step."""
-        finished = self._all_drones_found_path()
-        if finished:
-            return True
-
-        all_zones = [*self.map.zones, self.map.start_hub, self.map.end_hub]
-        zone_occupancy = {zone.name: self._count_zone_occupancy(zone.name)
-                          for zone in all_zones}
-        connection_usage: dict[frozenset[str], int] = defaultdict(int)
-
-        planned_moves: list[tuple[Drone, Path]] = []
-        reserved_moves: dict[int, frozenset[str]] = {}
-        for drone in sorted(self.drones, key=lambda item: item.id):
+    def _plan_moves(self,
+                    drones: list[Drone],
+                    zone_occupancy: dict[str, int],
+                    hard_capacity: bool) -> dict[int, tuple[Drone, Any, Any]]:
+        candidates: dict[int, tuple[Drone, Any, Any]] = {}
+        for drone in sorted(drones, key=lambda d: d.id):
             if drone.current_zone == self.map.end_hub:
                 continue
+            path = self.pathfinder.find_shortest_path(
+                drone.current_zone, self.map.end_hub, self.graph,
+                zone_occupancy, defaultdict(int), hard_capacity)
+            if path is None or len(path.zones) < 2:
+                continue
+            next_zone = path.zones[1]
+            if next_zone.type == ZoneType.blocked:
+                continue
+            candidates[drone.id] = (drone, path, next_zone)
+        return candidates
 
-            # recalculating the path using the current occupation situation
-            path = self.pathfinder.find_shortest_path(drone.current_zone,
-                                                      self.map.end_hub,
-                                                      self.graph,
-                                                      zone_occupancy,
-                                                      connection_usage)
-            if path is None:
+    def _project_occupancy(self,
+                        zone_occupancy: dict[str, int],
+                        approved: dict[int, tuple[Drone, Any, Any]]
+                        ) -> dict[str, int]:
+        """Occupancy after the approved moves have happened."""
+        projected = dict(zone_occupancy)
+        for drone, _, next_zone in approved.values():
+            projected[drone.current_zone.name] -= 1
+            projected[next_zone.name] = projected.get(next_zone.name, 0) + 1
+        return projected
+
+    def _resolve_moves(self,
+                       candidates: dict[int, tuple[Drone, Any, Any]],
+                       zone_occupancy: dict[str, int]
+                       ) -> dict[int, tuple[Drone, Any, Any]]:
+        """Keep the largest set of proposed moves that can all happen in the
+        same turn. A zone freed by a departing drone can be entered by
+        another drone in this very turn."""
+        approved = dict(candidates)
+        end_name = self.map.end_hub.name
+
+        changed = True
+        while changed:
+            changed = False
+
+            by_link: dict[frozenset[str], list[int]] = defaultdict(list)
+            for drone_id, (drone, _, next_zone) in approved.items():
+                key = frozenset({drone.current_zone.name, next_zone.name})
+                by_link[key].append(drone_id)
+
+            for ids in by_link.values():
+                drone, _, next_zone = approved[ids[0]]
+                capacity = self._get_connection_capacity(
+                    drone.current_zone.name, next_zone.name)
+                if len(ids) > capacity:
+                    for drone_id in sorted(ids)[capacity:]:
+                        del approved[drone_id]
+                        changed = True
+            if changed:
                 continue
 
-            # Reserve the next step so later drones plan with updated occupancy.
-            next_index = 1 if len(path.zones) > 1 else 0
-            if next_index == 0:
-                # nowhere to move
-                continue
-            next_zone = path.zones[next_index]
+            departures: dict[str, int] = defaultdict(int)
+            arrivals: dict[str, list[int]] = defaultdict(list)
+            for drone_id, (drone, _, next_zone) in approved.items():
+                departures[drone.current_zone.name] += 1
+                if next_zone.name != end_name:      # end hub is unlimited
+                    arrivals[next_zone.name].append(drone_id)
 
-            # check zone capacity reservation
-            current_occupancy = zone_occupancy.get(next_zone.name, 0)
-            if current_occupancy + 1 > next_zone.max_drones:
-                # cannot reserve this move
-                continue
+            for zone_name, ids in arrivals.items():
+                zone = approved[ids[0]][2]
+                free = zone.max_drones - (zone_occupancy.get(zone_name, 0)
+                                          - departures[zone_name])
+                free = max(free, 0)
+                if len(ids) > free:
+                    for drone_id in sorted(ids)[free:]:
+                        del approved[drone_id]
+                        changed = True
 
-            # check connection capacity reservation
-            connection_key = frozenset({drone.current_zone.name, next_zone.name})
-            current_link_usage = connection_usage.get(connection_key, 0)
-            link_capacity = self._get_connection_capacity(drone.current_zone.name,
-                                                          next_zone.name)
-            if current_link_usage + 1 > link_capacity:
-                continue
+        return approved
+    
+    def step(self) -> bool:
+        if self._all_drones_found_path():
+            return True
 
-            # reserve occupancy and link for this planned move
-            zone_occupancy[drone.current_zone.name] = max(
-                0, zone_occupancy.get(drone.current_zone.name, 0) - 1
-            )
-            # record the reservation so the mover can be allowed into the
-            # target when the occupancy check runs later.
-            reserved_moves[drone.id] = connection_key
-            zone_occupancy[next_zone.name] = current_occupancy + 1
-            connection_usage[connection_key] = current_link_usage + 1
+        all_zones = {z.name for z in
+                    [*self.map.zones, self.map.start_hub, self.map.end_hub]}
+        zone_occupancy = {n: self._count_zone_occupancy(n) for n in all_zones}
 
+        candidates = self._plan_moves(self.drones, zone_occupancy, False)
+        approved = self._resolve_moves(candidates, zone_occupancy)
+
+        rejected = [d for d in self.drones if d.id not in approved]
+        projected = self._project_occupancy(zone_occupancy, approved)
+        extra = self._plan_moves(rejected, projected, True)
+        approved = self._resolve_moves({**approved, **extra}, zone_occupancy)
+
+        moves = []
+        for drone_id in sorted(approved):
+            drone, path, next_zone = approved[drone_id]
+            drone.previous_zone = drone.current_zone
+            drone.current_zone = next_zone
             drone.path = path
-            drone.path_index = 0
-            planned_moves.append((drone, path))
+            drone.path_index = 1
+            moves.append(f"D{drone.id}-{next_zone.name}")
 
-        for drone, _ in planned_moves:
-            self.move_drone(drone,
-                            zone_occupancy=zone_occupancy,
-                            connection_usage=connection_usage,
-                            reserved_moves=reserved_moves)
-
-        # Count this simulation step as a single turn.
         self.num_turns += 1
-        print("\n", end="")
+        print(" ".join(moves))
+
         finished = self._all_drones_found_path()
-        if finished:
-            print(f"Turns: {self.num_turns}\n")
+        # if finished:
+        #     print(f"Turns: {self.num_turns}\n") #TODO: make it appear
         return finished
