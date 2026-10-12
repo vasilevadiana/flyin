@@ -42,10 +42,25 @@ class Simulation:
                 return edge.capacity
         return 1
 
-    def _count_zone_occupancy(self, zone_name: str) -> int:
-        """Count drones currently occupying a zone."""
-        return sum(1 for drone in self.drones
-                   if drone.current_zone.name == zone_name)
+    def _compute_occupancy(self) -> dict[str, int]:
+        """Zone occupancy. A drone on a connection already holds a slot in its
+        destination, so its arrival can never fail."""
+        occupancy: dict[str, int] = defaultdict(int)
+        for drone in self.drones:
+            if drone.in_transit_to is not None:
+                occupancy[drone.in_transit_to.name] += 1
+            else:
+                occupancy[drone.current_zone.name] += 1
+        return occupancy
+
+    def _transit_link_usage(self) -> dict[frozenset[str], int]:
+        """Links still used this turn by drones that are mid-connection."""
+        usage: dict[frozenset[str], int] = defaultdict(int)
+        for drone in self.drones:
+            if drone.in_transit_to is not None:
+                usage[frozenset({drone.current_zone.name,
+                                drone.in_transit_to.name})] += 1
+        return usage
 
     def _plan_moves(self,
                     drones: list[Drone],
@@ -73,13 +88,14 @@ class Simulation:
         """Occupancy after the approved moves have happened."""
         projected = dict(zone_occupancy)
         for drone, _, next_zone in approved.values():
-            projected[drone.current_zone.name] -= 1
+            projected[drone.current_zone.name] = projected.get(drone.current_zone.name, 0) - 1
             projected[next_zone.name] = projected.get(next_zone.name, 0) + 1
         return projected
 
     def _resolve_moves(self,
                        candidates: dict[int, tuple[Drone, Any, Any]],
-                       zone_occupancy: dict[str, int]
+                       zone_occupancy: dict[str, int],
+                       link_preload: dict[frozenset[str], int] = {}
                        ) -> dict[int, tuple[Drone, Any, Any]]:
         """Keep the largest set of proposed moves that can all happen in the
         same turn. A zone freed by a departing drone can be entered by
@@ -98,8 +114,10 @@ class Simulation:
 
             for ids in by_link.values():
                 drone, _, next_zone = approved[ids[0]]
+                key = frozenset({drone.current_zone.name, next_zone.name})
                 capacity = self._get_connection_capacity(
                     drone.current_zone.name, next_zone.name)
+                capacity = max(capacity - link_preload.get(key, 0), 0)
                 if len(ids) > capacity:
                     for drone_id in sorted(ids)[capacity:]:
                         del approved[drone_id]
@@ -130,37 +148,46 @@ class Simulation:
         if self._all_drones_found_path():
             return True
 
-        all_zones = {z.name for z in
-                    [*self.map.zones, self.map.start_hub, self.map.end_hub]}
-        zone_occupancy = {n: self._count_zone_occupancy(n) for n in all_zones}
+        zone_occupancy = self._compute_occupancy()
+        link_preload = self._transit_link_usage()
 
-        candidates = self._plan_moves(self.drones, zone_occupancy, False)
-        approved = self._resolve_moves(candidates, zone_occupancy)
+        movers = [d for d in self.drones if d.in_transit_to is None]
 
-        rejected = [d for d in self.drones if d.id not in approved]
+        candidates = self._plan_moves(movers, zone_occupancy, False)
+        approved = self._resolve_moves(candidates, zone_occupancy, link_preload)
+
+        rejected = [d for d in movers if d.id not in approved]
         projected = self._project_occupancy(zone_occupancy, approved)
         extra = self._plan_moves(rejected, projected, True)
-        approved = self._resolve_moves({**approved, **extra}, zone_occupancy)
+        approved = self._resolve_moves({**approved, **extra},
+                                    zone_occupancy, link_preload)
 
-        is_going_through_restricted_zone = 0
-        moves = []
-        for drone_id in sorted(approved):
-            drone, path, next_zone = approved[drone_id]
-            drone.previous_zone = drone.current_zone
-            drone.current_zone = next_zone
-            if next_zone.type == ZoneType.restricted:
-                is_going_through_restricted_zone += 1
+        moves: dict[int, str] = {}
+
+        for drone in self.drones:
+            if drone.in_transit_to is not None:
+                drone.previous_zone = drone.current_zone
+                drone.current_zone = drone.in_transit_to
+                drone.in_transit_to = None
+                moves[drone.id] = f"D{drone.id}-{drone.current_zone.name}"
+
+        for drone_id, (drone, path, next_zone) in approved.items():
             drone.path = path
             drone.path_index = 1
-            moves.append(f"D{drone.id}-{next_zone.name}")
+            if next_zone.type == ZoneType.restricted:
+                drone.in_transit_to = next_zone
+                moves[drone_id] = (f"D{drone.id}-{drone.current_zone.name}"
+                                f"-{next_zone.name}")
+            else:
+                drone.previous_zone = drone.current_zone
+                drone.current_zone = next_zone
+                moves[drone_id] = f"D{drone.id}-{next_zone.name}"
 
-        if is_going_through_restricted_zone == 1:
-            self.num_turns += 2
-        else:
-            self.num_turns += 1
-        print(" ".join(moves))
+        self.num_turns += 1
+        if moves:
+            print(" ".join(moves[i] for i in sorted(moves)))
 
         finished = self._all_drones_found_path()
         if finished:
-            print(f"Turns: {self.num_turns}\n") #TODO: make it appear
+            print(f"Turns: {self.num_turns}\n")
         return finished
