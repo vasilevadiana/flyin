@@ -54,13 +54,17 @@ class Config:
 
     def _get_zone_metadata(self, metadata: str, line: str) ->\
             tuple[str | None, ZoneType, int | None]:
-        data = metadata.strip('[').strip(']').split(" ")
+        data = metadata.strip('[').strip(']').split()
+        seen: set[str] = set()
         color: str | None = None
         type_: ZoneType = ZoneType.normal
         max_drones: int | None = None
         for item in data:
             if not item:
                 continue
+            if item.split("=", 1)[0] in seen:
+                raise ValueError(f"Duplicate metadata key in line '{line}'")
+            seen.add(item.split("=", 1)[0])
             if item.startswith("color="):
                 color = item.split("=", 1)[1]
                 if color == "":
@@ -87,23 +91,32 @@ class Config:
         if isinstance(metadata, list):
             data = metadata
         else:
-            data = metadata.strip().strip('[').strip(']').split(" ")
+            data = metadata.strip().strip('[').strip(']').split()
         max_capacity = 1
+        found = False
         for item in data:
             if not item:
                 continue
             if isinstance(item, str) and item.startswith("max_link_capacity="):
+                if found:
+                    raise ValueError(f"Duplicate max_link_capacity in line {repr(line)}")
+                found = True
                 raw_value = item.split("=", 1)[1]
                 try:
                     max_capacity = int(raw_value)
                 except ValueError as exc:
                     raise ValueError("Invalid max_link_capacity value"
                                      f" '{raw_value}' in line {repr(line)}")
+            else:
+                raise ValueError(f"Unrecognized metadata: '{item}' "
+                                 f"in line: {repr(line)}.")
         return max_capacity
 
     def _parse_zone(self, line: str, default_max_drones: int = 1) -> Zone:
         line = line.strip()
-        parts = line.split(": ", 1)[1].split('[')[0].strip().split(" ")
+        if line.count("[") > 1 or line.count("[") != line.count("]"):
+            raise ValueError(f"Malformed metadata in line {repr(line)}")
+        parts = line.split(":", 1)[1].split('[')[0].split()
         if len(parts) != 3:
             raise ValueError(f"Incorrect zone defenition '{repr(line)}'. "
                         "Zone definition format should be: "
@@ -138,7 +151,7 @@ class Config:
 
     def _parse_connection(self, line: str, zones: list[Zone]) -> Connection:
         line = line.strip()
-        match = re.match(r"^connection:\s*(\S+)-(\S+)(?:\s*\[(.*?)\])?\s*$",
+        match = re.match(r"^connection:\s*([^\s-]+)-([^\s-]+)(?:\s*\[(.*?)\])?\s*$",
                          line)
         if not match:
             raise ValueError(f"Error parsing connection line '{repr(line)}': "
@@ -172,7 +185,7 @@ class Config:
 
     def parse_config(self, path: str | PathLike[str]) -> Map:
         try:
-            with open(path, "r") as f:
+            with open(path, "r", encoding="utf-8-sig") as f:
                 lines = f.readlines()
         except Exception as e:
             raise ValueError(f"Error reading the map file: {e}")
@@ -187,13 +200,15 @@ class Config:
         fl_end_zone_parsed = 0
         parsing_state = "nb_drones"  # Initial state
         for raw_line in lines:
-            line = raw_line.strip()
+            line = raw_line.split("#", 1)[0].strip()
             if line == '' or not line or line.startswith("#"):
                 continue
 
             if parsing_state == "nb_drones":
                 if line.startswith("nb_drones:"):
-                    nb_drones = int(line.split(": ")[1].strip())
+                    nb_drones = int(line.split(":", 1)[1].strip())
+                    if nb_drones < 1:
+                        raise ValueError("nb_drones must be at least 1")
                     parsing_state = "hubs"
                 else:
                     raise ValueError(f"Unknown line type: {repr(line)}")
@@ -223,11 +238,21 @@ class Config:
                         connections.append(connection)
                     parsing_state = "connections"
                 elif line.startswith("start_hub:"):
+                    if start_hub is not None:
+                        raise ValueError("start_hub declared more than once")
                     start_hub = self._parse_zone(line, nb_drones)
+                    if start_hub.name in [z.name for z in all_zones]:
+                        raise ValueError(f"Zone name '{start_hub.name}' "
+                                         "must be unique")
                     all_zones.append(start_hub)
                     fl_start_zone_parsed = 1
                 elif line.startswith("end_hub:"):
+                    if end_hub is not None:
+                        raise ValueError("end_hub declared more than once")
                     end_hub = self._parse_zone(line, nb_drones)
+                    if end_hub.name in [z.name for z in all_zones]:
+                        raise ValueError(f"Zone name '{end_hub.name}' "
+                                         "must be unique")
                     all_zones.append(end_hub)
                     fl_end_zone_parsed = 1
                 elif line.startswith("hub:"):
@@ -260,8 +285,8 @@ class Config:
                 elif line.startswith("hub:") \
                         or line.startswith("start_hub:")\
                         or line.startswith("end_hub:"):
-                    raise ValueError(f"All hubs should be declared "
-                                     "befor connections: {repr(line)}")
+                    raise ValueError("All hubs should be declared "
+                                     f"before connections: {repr(line)}")
                 else:
                     raise ValueError(f"Unknown line type: {repr(line)}")
 
@@ -279,7 +304,9 @@ class Config:
         if end_hub.max_drones < nb_drones:
             raise ValueError("End hub max_drones should "
                              "not be less than nb_drones")
-        # TODO all hubs connected
+        if ZoneType.blocked in (start_hub.type, end_hub.type):
+            raise ValueError("Start and end hubs cannot be blocked zones")
+
         return Map(nb_drones=nb_drones,
                    start_hub=start_hub,
                    end_hub=end_hub,
