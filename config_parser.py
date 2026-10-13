@@ -47,10 +47,12 @@ class Map(BaseModel):
 class Config:
     """Class representing a map."""
     def __init__(self, path: str | PathLike[str]) -> None:
+        self.line_num: int | None = None
         try:
             self.map = self.parse_config(path)
         except Exception as e:
-            raise ValueError(f"Error parsing the map file: {e}")
+            line = f"line {self.line_num}: " if self.line_num else ""
+            raise ValueError(f"Error parsing the map file: {line}{e}")
 
     def _get_zone_metadata(self, metadata: str, line: str) ->\
             tuple[str | None, ZoneType, int | None]:
@@ -199,7 +201,9 @@ class Config:
         fl_start_zone_parsed = 0
         fl_end_zone_parsed = 0
         parsing_state = "nb_drones"  # Initial state
-        for raw_line in lines:
+        start_line = end_line = 0
+        for lineno, raw_line in enumerate(lines, start=1):
+            self.line_num = lineno
             line = raw_line.split("#", 1)[0].strip()
             if line == '' or not line or line.startswith("#"):
                 continue
@@ -246,6 +250,7 @@ class Config:
                                          "must be unique")
                     all_zones.append(start_hub)
                     fl_start_zone_parsed = 1
+                    start_line = lineno
                 elif line.startswith("end_hub:"):
                     if end_hub is not None:
                         raise ValueError("end_hub declared more than once")
@@ -255,6 +260,7 @@ class Config:
                                          "must be unique")
                     all_zones.append(end_hub)
                     fl_end_zone_parsed = 1
+                    end_line = lineno
                 elif line.startswith("hub:"):
                     zone = self._parse_zone(line)
                     if zone.name in [z.name for z in all_zones]:
@@ -290,6 +296,7 @@ class Config:
                 else:
                     raise ValueError(f"Unknown line type: {repr(line)}")
 
+        self.line_num = None
         if nb_drones is None:
             raise ValueError("nb_drones parameter is missing")
         if start_hub is None:
@@ -298,14 +305,19 @@ class Config:
             raise ValueError("end_hub parameter is missing")
         if not connections:
             raise ValueError("No connections defined")
+        self.line_num = start_line
         if start_hub.max_drones < nb_drones:
             raise ValueError("Start hub max_drones should "
                              "not be less than nb_drones")
+        self.line_num = end_line
         if end_hub.max_drones < nb_drones:
             raise ValueError("End hub max_drones should "
                              "not be less than nb_drones")
+        self.line_num = start_line \
+            if start_hub.type == ZoneType.blocked else end_line
         if ZoneType.blocked in (start_hub.type, end_hub.type):
             raise ValueError("Start and end hubs cannot be blocked zones")
+        self.line_num = None
 
         return Map(nb_drones=nb_drones,
                    start_hub=start_hub,
