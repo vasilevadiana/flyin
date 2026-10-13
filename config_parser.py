@@ -1,6 +1,6 @@
 from enum import Enum
 from os import PathLike
-from pydantic import BaseModel, model_validator, Field
+from pydantic import BaseModel, model_validator, Field, ValidationError
 import re
 
 
@@ -210,12 +210,18 @@ class Config:
 
             if parsing_state == "nb_drones":
                 if line.startswith("nb_drones:"):
-                    nb_drones = int(line.split(":", 1)[1].strip())
+                    raw_nb = line.split(":", 1)[1].strip()
+                    try:
+                        nb_drones = int(raw_nb)
+                    except ValueError:
+                        raise ValueError("nb_drones must be an integer, "
+                                         f"got '{raw_nb}'")
                     if nb_drones < 1:
                         raise ValueError("nb_drones must be at least 1")
                     parsing_state = "hubs"
                 else:
-                    raise ValueError(f"Unknown line type: {repr(line)}")
+                    raise ValueError("'nb_drones' must be the first "
+                                     f"definition, got {repr(line)}")
 
             elif parsing_state == "hubs":
                 if line.startswith("connection:"):
@@ -235,8 +241,8 @@ class Config:
                              and existing.zone2.name == connection.zone1.name
                              for existing in connections):
                         raise ValueError("Connection between "
-                                         f"'{connection.zone1.name}'"
-                                         f"and '{connection.zone2.name}'"
+                                         f"'{connection.zone1.name}' "
+                                         f"and '{connection.zone2.name}' "
                                          "already exists")
                     else:
                         connections.append(connection)
@@ -268,8 +274,12 @@ class Config:
                                          "must be unique")
                     zones.append(zone)
                     all_zones.append(zone)
+                elif line.startswith("nb_drones:"):
+                    raise ValueError("nb_drones defined more than once")
                 else:
-                    raise ValueError(f"Unknown line type: {repr(line)}")
+                    raise ValueError(f"Unknown line type: {repr(line)}. "
+                                     "Expected 'start_hub', 'end_hub', "
+                                     "'hub' or 'connection' followed by ':'")
 
             elif parsing_state == "connections":
                 if line.startswith("connection:"):
@@ -293,8 +303,12 @@ class Config:
                         or line.startswith("end_hub:"):
                     raise ValueError("All hubs should be declared "
                                      f"before connections: {repr(line)}")
+                elif line.startswith("nb_drones:"):
+                    raise ValueError("nb_drones defined more than once")
                 else:
-                    raise ValueError(f"Unknown line type: {repr(line)}")
+                    raise ValueError(f"Unknown line type: {repr(line)}. "
+                                     "Expected 'start_hub', 'end_hub', "
+                                     "'hub' or 'connection' followed by ':'")
 
         self.line_num = None
         if nb_drones is None:
