@@ -3,6 +3,7 @@ from config_parser import Zone, ZoneType
 import heapq
 from typing import Dict, Optional
 
+BLOCKED = 1000000
 
 class Pathfinder:
     """Find efficient paths through the graph."""
@@ -18,14 +19,18 @@ class Pathfinder:
         return 1
 
     def _get_zone_occup_cost(self,
-                             zone: Zone,
-                             zone_occupancy: dict[str, int]) -> int:
+                            zone: Zone,
+                            zone_occupancy: dict[str, int],
+                            end: Zone,
+                            hard_capacity: bool) -> int:
         """Return an additional cost based on zone occupancy."""
-        occupancy = zone_occupancy.get(zone.name, 0)
-        if occupancy >= zone.max_drones:
-            return 1000000
+        if zone.name == end.name:          # end hub never blocks
+            return 0
         if zone.max_drones == 0:
-            return 1000000
+            return BLOCKED
+        occupancy = zone_occupancy.get(zone.name, 0)
+        if hard_capacity and occupancy >= zone.max_drones:
+            return BLOCKED
         return (occupancy + 1) * 10
 
     # def _get_conn_occup_cost(self,
@@ -38,12 +43,12 @@ class Pathfinder:
     #     return connection_usage.get(connection_key, 0) * 5
 
     def find_shortest_path(self,
-                           start: Zone,
-                           end: Zone,
-                           graph: Graph,
-                           zone_occupancy: dict[str, int],
-                           connection_usage:
-                           dict[frozenset[str], int]) -> Optional[Path]:
+                       start: Zone,
+                       end: Zone,
+                       graph: Graph,
+                       zone_occupancy: dict[str, int],
+                       connection_usage: dict[frozenset[str], int],
+                       hard_capacity: bool = True) -> Optional[Path]:
         """Find shortest path from the start zone to end zone ."""
         visited: list[tuple[int, str]] = [(0, start.name)]
         distances: Dict[str, int] = {start.name: 0}
@@ -62,9 +67,9 @@ class Pathfinder:
                 if neighbor.type == ZoneType.blocked:
                     continue
 
-                zone_occupation = self._get_zone_occup_cost(neighbor,
-                                                            zone_occupancy)
-                if zone_occupation >= 1000000:
+                zone_occupation = self._get_zone_occup_cost(
+                    neighbor, zone_occupancy, end, hard_capacity)
+                if zone_occupation >= BLOCKED:
                     continue
 
                 # conn_occup_cost = self._get_conn_occup_cost(current_name,

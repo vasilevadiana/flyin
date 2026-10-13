@@ -21,6 +21,8 @@ class Drone:
     path: Optional[Path] = None
     path_index: int = 0
     previous_zone: Optional[Zone] = None
+    wait_turns: int = 0
+    in_transit_to: Optional[Zone] = None
 
 
 @dataclass(frozen=True)

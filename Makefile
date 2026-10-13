@@ -4,10 +4,10 @@ install:
 	uv sync
 
 run:
-	uv run python main.py
+	uv run python main.py maps
 
 debug:
-	uv run python -m pdb main.py
+	uv run python -m pdb main.py maps
 
 clean:
 	find . -type d -name "__pycache__" -exec rm -rf {} +
