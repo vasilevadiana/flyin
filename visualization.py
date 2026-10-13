@@ -24,13 +24,14 @@ class Visualizer():
         self.clock = pg.time.Clock()
 
     def _get_zone_occupancy(self, zone_name: str) -> int:
-        """Return how many drones are currently in a zone."""
+        """Return how many drones are physically in a zone."""
         simulation = getattr(self, 'simulation', None)
         if simulation is None:
             return 0
         drones = getattr(simulation, 'drones', [])
         return sum(1 for drone in drones
-                   if drone.current_zone.name == zone_name)
+                if drone.in_transit_to is None
+                and drone.current_zone.name == zone_name)
 
     def _get_zone_capacity_label(self, zone: Zone) -> str:
         """Return the live occupancy string in the format '3/5'."""
@@ -123,6 +124,19 @@ class Visualizer():
         zone_norm_coord = self.normalized_coordinates[zone_name]
         zone_surf_coord = self.coordinates_to_surface(*zone_norm_coord)
         img_rect = self.drone_image.get_rect(center=zone_surf_coord)
+        self.surface.blit(self.drone_image, img_rect)
+
+    def _draw_drone_on_connection(self,
+                              source_name: str,
+                              destination_name: str) -> None:
+        """Draw a drone halfway along the connection between two zones."""
+        source = self.coordinates_to_surface(
+            *self.normalized_coordinates[source_name])
+        destination = self.coordinates_to_surface(
+            *self.normalized_coordinates[destination_name])
+        middle = ((source[0] + destination[0]) // 2,
+                (source[1] + destination[1]) // 2)
+        img_rect = self.drone_image.get_rect(center=middle)
         self.surface.blit(self.drone_image, img_rect)
 
     def _draw_drones_movement_per_turn(self) -> Any:
@@ -259,9 +273,12 @@ class Visualizer():
                 self._draw_connections(connection_color)
                 self._draw_zones()
                 for drone in self.simulation.drones:
-                    self._draw_drone_on_given_zone(
-                        zone_name=drone.current_zone.name
-                    )
+                    if drone.in_transit_to is not None:
+                        self._draw_drone_on_connection(drone.current_zone.name,
+                                                    drone.in_transit_to.name)
+                    else:
+                        self._draw_drone_on_given_zone(
+                            zone_name=drone.current_zone.name)
                 if finished:
                     self.simulate_drones = False
 
