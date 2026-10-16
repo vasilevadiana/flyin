@@ -82,13 +82,15 @@ class Simulation:
         return candidates
 
     def _project_occupancy(self,
-                        zone_occupancy: dict[str, int],
-                        approved: dict[int, tuple[Drone, Any, Any]]
-                        ) -> dict[str, int]:
+                           zone_occupancy: dict[str, int],
+                           approved: dict[int, tuple[Drone, Any, Any]]
+                           ) -> dict[str, int]:
         """Occupancy after the approved moves have happened."""
         projected = dict(zone_occupancy)
         for drone, _, next_zone in approved.values():
-            projected[drone.current_zone.name] = projected.get(drone.current_zone.name, 0) - 1
+            projected[drone.current_zone.name] = projected.get(
+                drone.current_zone.name, 0
+                ) - 1
             projected[next_zone.name] = projected.get(next_zone.name, 0) + 1
         return projected
 
@@ -143,7 +145,7 @@ class Simulation:
                         changed = True
 
         return approved
-    
+
     def step(self) -> bool:
         if self._all_drones_found_path():
             return True
@@ -154,13 +156,16 @@ class Simulation:
         movers = [d for d in self.drones if d.in_transit_to is None]
 
         candidates = self._plan_moves(movers, zone_occupancy, False)
-        approved = self._resolve_moves(candidates, zone_occupancy, link_preload)
+        approved = self._resolve_moves(candidates,
+                                       zone_occupancy,
+                                       link_preload)
 
         rejected = [d for d in movers if d.id not in approved]
         projected = self._project_occupancy(zone_occupancy, approved)
         extra = self._plan_moves(rejected, projected, True)
         approved = self._resolve_moves({**approved, **extra},
-                                    zone_occupancy, link_preload)
+                                       zone_occupancy,
+                                       link_preload)
 
         moves: dict[int, str] = {}
 
@@ -177,7 +182,7 @@ class Simulation:
             if next_zone.type == ZoneType.restricted:
                 drone.in_transit_to = next_zone
                 moves[drone_id] = (f"D{drone.id}-{drone.current_zone.name}"
-                                f"-{next_zone.name}")
+                                   f"-{next_zone.name}")
             else:
                 drone.previous_zone = drone.current_zone
                 drone.current_zone = next_zone

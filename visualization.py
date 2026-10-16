@@ -2,24 +2,21 @@
 
 import pygame as pg
 import pygame_widgets as pw
-from typing import Any
-from engine import Zone, Graph
+from typing import Any, Callable
+from engine import Graph
+from config_parser import Zone
 from pygame_widgets.button import Button
 from pygame_widgets.dropdown import Dropdown
-try:
-    from .config_parser import Config, Map, Connection
-    from .simulation import Simulation
-except ImportError:
-    from config_parser import Config, Map, Connection
-    from simulation import Simulation
+from config_parser import Config, Map, Connection
+from simulation import Simulation
 
 
 class Visualizer():
     """Visualization of drones movement"""
     def __init__(self, maps_names: list[str]):
         self.maps_names: list[str] = maps_names
-        self.map: Map = None
-        self.graph: Graph = None
+        self.map: Map | None = None
+        self.graph: Graph | None = None
         self.simulate_drones = False
         self.clock = pg.time.Clock()
 
@@ -30,8 +27,8 @@ class Visualizer():
             return 0
         drones = getattr(simulation, 'drones', [])
         return sum(1 for drone in drones
-                if drone.in_transit_to is None
-                and drone.current_zone.name == zone_name)
+                   if drone.in_transit_to is None
+                   and drone.current_zone.name == zone_name)
 
     def _get_zone_capacity_label(self, zone: Zone) -> str:
         """Return the live occupancy string in the format '3/5'."""
@@ -61,49 +58,58 @@ class Visualizer():
                 return 0.5
             return (value - minimum) / value_range
 
-        normalized_coordinates = {zone.name: (
-                                    normalize(zone.x, min_x, range_x),
-                                    normalize(zone.y, min_y, range_y)
-                                    )
-                                  for zone in all_zones}
-        return normalized_coordinates
+        normalized_coord = {zone.name: (
+            normalize(zone.x, min_x, range_x),
+            normalize(zone.y, min_y, range_y))
+            for zone in all_zones}
+        return normalized_coord
 
     def _draw_zones(self) -> None:
-        """Drawing zones in given surface"""
-        for zone in [*self.map.zones, self.map.start_hub, self.map.end_hub]:
-            zone_norm_coord = self.normalized_coordinates[zone.name]
+        """Drawing zones in given surface."""
+        if self.map is None:
+            return
+
+        for zone in [*self.map.zones,
+                     self.map.start_hub,
+                     self.map.end_hub]:
+            zone_norm_coord = self.normalized_coord[zone.name]
             zone_surf_coord = self.coordinates_to_surface(*zone_norm_coord)
+
             try:
                 zone_color = pg.Color(zone.color)
             except ValueError:
                 zone_color = pg.Color("pink")
-            pg.draw.circle(self.surface,
-                           center=zone_surf_coord,
-                           color=zone_color,
-                           radius=10)
+
+            pg.draw.circle(
+                self.surface,
+                center=zone_surf_coord,
+                color=zone_color,
+                radius=10,
+            )
 
             occupancy_label = self.font.render(
-                self._get_zone_capacity_label(zone),
-                True,
-                'Grey'
+                self._get_zone_capacity_label(zone), True, "Grey"
             )
             occupancy_rect = occupancy_label.get_rect(
                 center=(zone_surf_coord[0], zone_surf_coord[1] + 18)
             )
             self.surface.blit(occupancy_label, occupancy_rect)
 
-            label = self.font.render(zone.name, True, 'Grey')
-            label_rect = label.get_rect(center=(zone_surf_coord[0],
-                                                zone_surf_coord[1] - 18))
-            self.surface.blit(label, label_rect)
+            label = self.font.render(zone.name, True, "Grey")
+            label_rect = label.get_rect(
+                center=(zone_surf_coord[0], zone_surf_coord[1] - 18)
+            )
+        self.surface.blit(label, label_rect)
 
     def _draw_connections(self,
                           connection_color: tuple[int, int, int]) -> None:
         """Drawing connections between zones"""
+        if self.map is None:
+            return
         for conn in self.map.connections:
-            zone1_norm_coord = self.normalized_coordinates[conn.zone1.name]
+            zone1_norm_coord = self.normalized_coord[conn.zone1.name]
             zone1_surf_coord = self.coordinates_to_surface(*zone1_norm_coord)
-            zone2_norm_coord = self.normalized_coordinates[conn.zone2.name]
+            zone2_norm_coord = self.normalized_coord[conn.zone2.name]
             zone2_surf_coord = self.coordinates_to_surface(*zone2_norm_coord)
             pg.draw.line(surface=self.surface,
                          color=connection_color,
@@ -121,21 +127,21 @@ class Visualizer():
             self.surface.blit(label, label_rect)
 
     def _draw_drone_on_given_zone(self, zone_name: str) -> None:
-        zone_norm_coord = self.normalized_coordinates[zone_name]
+        zone_norm_coord = self.normalized_coord[zone_name]
         zone_surf_coord = self.coordinates_to_surface(*zone_norm_coord)
         img_rect = self.drone_image.get_rect(center=zone_surf_coord)
         self.surface.blit(self.drone_image, img_rect)
 
     def _draw_drone_on_connection(self,
-                              source_name: str,
-                              destination_name: str) -> None:
+                                  source_name: str,
+                                  destination_name: str) -> None:
         """Draw a drone halfway along the connection between two zones."""
         source = self.coordinates_to_surface(
-            *self.normalized_coordinates[source_name])
+            *self.normalized_coord[source_name])
         destination = self.coordinates_to_surface(
-            *self.normalized_coordinates[destination_name])
+            *self.normalized_coord[destination_name])
         middle = ((source[0] + destination[0]) // 2,
-                (source[1] + destination[1]) // 2)
+                  (source[1] + destination[1]) // 2)
         img_rect = self.drone_image.get_rect(center=middle)
         self.surface.blit(self.drone_image, img_rect)
 
@@ -170,7 +176,8 @@ class Visualizer():
         pg.display.set_caption("dvasileva`s Fly-in")
 
         self.surface = pg.Surface(surface_size, pg.SRCALPHA)
-        self.coordinates_to_surface = lambda x, y: (
+        self.coordinates_to_surface: Callable[[float, float],
+                                              tuple[int, int]] = lambda x, y: (
             int(x * (surface_size[0] * 0.8) + 100),
             int(y * (surface_size[1] * 0.8) + 100)
         )
@@ -180,7 +187,7 @@ class Visualizer():
         self.drone_image = resized_drone_img
 
         def run_simulation() -> None:
-            if self.map is not None:
+            if self.map is not None and self.graph is not None:
                 try:
                     self.simulation = Simulation(self.map)
                     self.simulate_drones = True
@@ -219,7 +226,8 @@ class Visualizer():
                     self.graph = Graph(self.map)
                     self.simulation = Simulation(self.map)
                     self.simulate_drones = False
-                    self.normalized_coordinates = self._normalize_zone_coord(conf.map)
+                    self.normalized_coord = self._normalize_zone_coord(
+                        conf.map)
                     self.surface.fill(screen_color)
                     self._draw_connections(connection_color)
                     self._draw_zones()
@@ -274,8 +282,9 @@ class Visualizer():
                 self._draw_zones()
                 for drone in self.simulation.drones:
                     if drone.in_transit_to is not None:
-                        self._draw_drone_on_connection(drone.current_zone.name,
-                                                    drone.in_transit_to.name)
+                        self._draw_drone_on_connection(
+                            drone.current_zone.name,
+                            drone.in_transit_to.name)
                     else:
                         self._draw_drone_on_given_zone(
                             zone_name=drone.current_zone.name)

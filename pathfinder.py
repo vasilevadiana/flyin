@@ -5,6 +5,7 @@ from typing import Dict, Optional
 
 BLOCKED = 1000000
 
+
 class Pathfinder:
     """Find efficient paths through the graph."""
 
@@ -19,10 +20,10 @@ class Pathfinder:
         return 1
 
     def _get_zone_occup_cost(self,
-                            zone: Zone,
-                            zone_occupancy: dict[str, int],
-                            end: Zone,
-                            hard_capacity: bool) -> int:
+                             zone: Zone,
+                             zone_occupancy: dict[str, int],
+                             end: Zone,
+                             hard_capacity: bool) -> int:
         """Return an additional cost based on zone occupancy."""
         if zone.name == end.name:          # end hub never blocks
             return 0
@@ -43,12 +44,12 @@ class Pathfinder:
     #     return connection_usage.get(connection_key, 0) * 5
 
     def find_shortest_path(self,
-                       start: Zone,
-                       end: Zone,
-                       graph: Graph,
-                       zone_occupancy: dict[str, int],
-                       connection_usage: dict[frozenset[str], int],
-                       hard_capacity: bool = True) -> Optional[Path]:
+                           start: Zone,
+                           end: Zone,
+                           graph: Graph,
+                           zone_occupancy: dict[str, int],
+                           connection_usage: dict[frozenset[str], int],
+                           hard_capacity: bool = True) -> Optional[Path]:
         """Find shortest path from the start zone to end zone ."""
         visited: list[tuple[int, str]] = [(0, start.name)]
         distances: Dict[str, int] = {start.name: 0}
@@ -101,5 +102,10 @@ class Pathfinder:
 
         route.append(start.name)
         route.reverse()
-        zones = [graph.get_zone(name) for name in route]
+        zones: list[Zone] = []
+        for name in route:
+            zone = graph.get_zone(name)
+            if zone is None:
+                raise ValueError(f"Zone '{name}' not found in graph")
+            zones.append(zone)
         return Path(zones=zones, cost=distances[end.name])

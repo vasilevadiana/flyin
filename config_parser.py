@@ -70,20 +70,22 @@ class Config:
             if item.startswith("color="):
                 color = item.split("=", 1)[1]
                 if color == "":
-                    raise ValueError(f"Invalid color definition in line '{line}'")
+                    raise ValueError(
+                        f"Invalid color definition in line '{line}'")
             elif item.startswith("zone="):
                 type_value = item.split("=", 1)[1]
                 try:
                     type_ = ZoneType(type_value)
                 except ValueError:
-                    raise ValueError(f"Invalid zone type definition in line '{line}'")
+                    raise ValueError(
+                        f"Invalid zone type definition in line '{line}'")
             elif item.startswith("max_drones="):
                 raw_value = item.split("=", 1)[1]
                 try:
                     max_drones = int(raw_value)
-                except ValueError as exc:
+                except ValueError as e:
                     raise ValueError(f"Invalid max_drones value '{raw_value}' "
-                                     f"in line: {repr(line)}.")
+                                     f"in line: {repr(line)}. {e}")
             else:
                 raise ValueError(f"Unrecognized metadata: '{item}' "
                                  f"in line: {repr(line)}.")
@@ -101,12 +103,13 @@ class Config:
                 continue
             if isinstance(item, str) and item.startswith("max_link_capacity="):
                 if found:
-                    raise ValueError(f"Duplicate max_link_capacity in line {repr(line)}")
+                    raise ValueError("Duplicate max_link_capacity "
+                                     f"in line {repr(line)}")
                 found = True
                 raw_value = item.split("=", 1)[1]
                 try:
                     max_capacity = int(raw_value)
-                except ValueError as exc:
+                except Exception:
                     raise ValueError("Invalid max_link_capacity value"
                                      f" '{raw_value}' in line {repr(line)}")
             else:
@@ -120,24 +123,26 @@ class Config:
             raise ValueError(f"Malformed metadata in line {repr(line)}")
         parts = line.split(":", 1)[1].split('[')[0].split()
         if len(parts) != 3:
-            raise ValueError(f"Incorrect zone defenition '{repr(line)}'. "
-                        "Zone definition format should be: "
-                        "'start_hub|end_hub|hub: <name> <x> <y> [metadata]'. "
-                        "Hub name should not contain spaces or dashes.")
+            raise ValueError(
+                f"Incorrect zone defenition '{repr(line)}'. "
+                "Zone definition format should be: "
+                "'start_hub|end_hub|hub: <name> <x> <y> [metadata]'. "
+                "Hub name should not contain spaces or dashes.")
         name = parts[0].strip()
         try:
             x = int(parts[1].strip())
             y = int(parts[2].strip())
-        except ValueError as exc:
+        except ValueError as e:
             raise ValueError("Zone coordinates must be integers"
-                             f" in line {repr(line)}")
+                             f" in line {repr(line)}. {e}")
         color: str | None = None
         type_: ZoneType = ZoneType.normal
         max_drones = default_max_drones
         match = re.search(r"\[(.*?)\]", line)
         if match:
             metadata = match.group(1)
-            color, type_, max_drones_parsed = self._get_zone_metadata(metadata, line)
+            color, type_, max_drones_parsed = self._get_zone_metadata(
+                metadata, line)
             max_drones = max_drones_parsed \
                 if max_drones_parsed is not None else max_drones
         try:
@@ -147,14 +152,15 @@ class Config:
                         color=color or "gray",
                         type=type_,
                         max_drones=max_drones)
-        except Exception as e:
-            raise ValueError(f"Line {line}: invalid zone: {e.errors()[0]['msg']}")
+        except ValidationError as e:
+            raise ValueError(f"Line {line}: invalid zone: "
+                             f"{e}. {e.errors()[0]['msg']}")
         return zone
 
     def _parse_connection(self, line: str, zones: list[Zone]) -> Connection:
         line = line.strip()
-        match = re.match(r"^connection:\s*([^\s-]+)-([^\s-]+)(?:\s*\[(.*?)\])?\s*$",
-                         line)
+        regexp = r"^connection:\s*([^\s-]+)-([^\s-]+)(?:\s*\[(.*?)\])?\s*$"
+        match = re.match(regexp, line)
         if not match:
             raise ValueError(f"Error parsing connection line '{repr(line)}': "
                              "parameter missing or invalid format.")
@@ -179,10 +185,13 @@ class Config:
 
         try:
             conn = Connection(zone1=zone1,
-                            zone2=zone2,
-                            max_link_capacity=max_capacity)
-        except Exception as e:
-            raise ValueError(f"Line {line}: invalid connection definition: {e.errors()[0]['msg']}")
+                              zone2=zone2,
+                              max_link_capacity=max_capacity)
+        except ValidationError as e:
+            raise ValueError(
+                f"Line {line}: invalid connection "
+                f"definition: {e.errors()[0]['msg']}"
+            ) from e
         return conn
 
     def parse_config(self, path: str | PathLike[str]) -> Map:
@@ -192,7 +201,7 @@ class Config:
         except Exception as e:
             raise ValueError(f"Error reading the map file: {e}")
 
-        nb_drones: int = None
+        nb_drones: int | None = None
         start_hub: Zone | None = None
         end_hub: Zone | None = None
         zones: list[Zone] = []
@@ -224,6 +233,8 @@ class Config:
                                      f"definition, got {repr(line)}")
 
             elif parsing_state == "hubs":
+                if nb_drones is None:
+                    raise ValueError("nb_drones parameter is missing")
                 if line.startswith("connection:"):
                     if not fl_start_zone_parsed:
                         raise ValueError("No 'start_hub' declared "
@@ -234,7 +245,8 @@ class Config:
                     connection = self._parse_connection(line, all_zones)
                     if connection.zone1.name == connection.zone2.name:
                         raise ValueError("Connection cannot connect the "
-                                         f"same zone '{connection.zone1.name}'")
+                                         f"same zone '{connection.zone1.name}'"
+                                         )
                     elif any(existing.zone1.name == connection.zone1.name
                              and existing.zone2.name == connection.zone2.name
                              or existing.zone1.name == connection.zone2.name
@@ -285,8 +297,8 @@ class Config:
                 if line.startswith("connection:"):
                     connection = self._parse_connection(line, all_zones)
                     if connection.zone1.name == connection.zone2.name:
-                        raise ValueError("Connection cannot connect the "
-                                         f"same zone '{connection.zone1.name}'")
+                        raise ValueError("Connection cannot connect the same"
+                                         f" zone '{connection.zone1.name}'")
                     elif any(existing.zone1.name == connection.zone1.name
                              and existing.zone2.name == connection.zone2.name
                              or existing.zone1.name == connection.zone2.name
