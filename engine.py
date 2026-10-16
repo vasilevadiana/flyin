@@ -1,7 +1,4 @@
-try:
-    from .config_parser import Map, Zone
-except ImportError:
-    from config_parser import Map, Zone
+from config_parser import Map, Zone
 from dataclasses import dataclass
 from typing import Optional
 
@@ -61,7 +58,7 @@ class Graph:
         """Return all edges from given zone"""
         return self._adjacency[zone_name]
 
-    def get_zone(self, zone_name: str) -> Zone:
+    def get_zone(self, zone_name: str) -> Zone | None:
         """Return a zone by name."""
         for edges in self._adjacency.values():
             for edge in edges:
