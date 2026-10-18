@@ -72,7 +72,7 @@ class Simulation:
                 continue
             path = self.pathfinder.find_shortest_path(
                 drone.current_zone, self.map.end_hub, self.graph,
-                zone_occupancy, defaultdict(int), hard_capacity)
+                zone_occupancy, hard_capacity)
             if path is None or len(path.zones) < 2:
                 continue
             next_zone = path.zones[1]
