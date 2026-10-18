@@ -40,12 +40,13 @@ class Pathfinder:
                            hard_capacity: bool = True) -> Optional[Path]:
         """Find shortest path from the start zone to end zone ."""
         visited: list[tuple[float, str]] = [(0, start.name)]
-        distances: Dict[str, float] = {start.name: 0}
-        previous: Dict[str, str] = {}
+        best_known_distance: Dict[str, float] = {start.name: 0}
+        # which zone led to the cheapest route to each zone
+        history: Dict[str, str] = {}
 
         while visited:
             current_distance, current_name = heapq.heappop(visited)
-            known_distance = distances.get(current_name, float("inf"))
+            known_distance = best_known_distance.get(current_name, float("inf"))
 
             if current_distance > known_distance:
                 continue
@@ -67,28 +68,28 @@ class Pathfinder:
                     + movement_cost
                     + zone_occup_penalty
                 )
-                old_distance = distances.get(neighbor.name, float("inf"))
+                old_distance = best_known_distance.get(neighbor.name, float("inf"))
 
                 if new_distance < old_distance:
-                    distances[neighbor.name] = new_distance
-                    previous[neighbor.name] = current_name
+                    best_known_distance[neighbor.name] = new_distance
+                    history[neighbor.name] = current_name
                     heapq.heappush(visited, (new_distance, neighbor.name))
 
-        if end.name not in distances:
+        if end.name not in best_known_distance:
             return None
 
         route = []
         current_name = end.name
         while current_name != start.name:
             route.append(current_name)
-            current_name = previous[current_name]
+            current_name = history[current_name]
 
         route.append(start.name)
         route.reverse()
         zones: list[Zone] = []
-        for name in route:
-            zone = graph.get_zone(name)
+        for zone_name in route:
+            zone = graph.get_zone(zone_name)
             if zone is None:
-                raise ValueError(f"Zone '{name}' not found in graph")
+                raise ValueError(f"Zone '{zone_name}' not found in graph")
             zones.append(zone)
-        return Path(zones=zones, cost=distances[end.name])
+        return Path(zones=zones, cost=best_known_distance[end.name])
