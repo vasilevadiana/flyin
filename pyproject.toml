@@ -1,7 +1,7 @@
 [project]
-name = "pygame-idea"
+name = "fly-in"
 version = "0.1.0"
-description = "Add your description here"
+description = "Fly-in project from 42 common core"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
