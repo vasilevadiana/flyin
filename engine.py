@@ -7,7 +7,7 @@ from typing import Optional
 class Path:
     """Path through the graph"""
     zones: list[Zone]
-    cost: int
+    cost: float
 
 
 @dataclass

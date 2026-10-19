@@ -1,5 +1,3 @@
-#! /usr/bin/env python3
-
 import pygame as pg
 import pygame_widgets as pw
 from typing import Any, Callable
@@ -183,8 +181,7 @@ class Visualizer():
         )
 
         drone_img = pg.image.load("ball.png").convert_alpha()
-        resized_drone_img = pg.transform.scale(drone_img, (20, 20))
-        self.drone_image = resized_drone_img
+        self.drone_image = pg.transform.scale(drone_img, (20, 20))
 
         def run_simulation() -> None:
             if self.map is not None and self.graph is not None:
@@ -195,7 +192,6 @@ class Visualizer():
                         self.map.start_hub,
                         self.map.end_hub,
                         self.graph,
-                        {},
                         {})
                     if path is None:
                         print("No path found from start hub to end hub")
